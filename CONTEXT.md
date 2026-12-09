@@ -78,7 +78,8 @@ The user explicitly clarified that "iPod-style" does **not** mean a literal 2000
 * **Memory:** 16 GB DDR4-3200 SODIMM (~13.9 GB Windows-usable, 2.1 GB hardware-reserved for iGPU)
 * **Storage:** ~313 GB free on `C:\` (476 GB total)
 * **Toolchain Status:**
-  * Android Studio currently being installed (SDK Platform 37.0, Build-Tools 36, Platform-Tools).
+  * **Android Studio:** Installed (`C:\Program Files\Android\Android Studio`), bundled JBR **OpenJDK 25.0.4.1**.
+  * **Android SDK:** Installed at `%LOCALAPPDATA%\Android\Sdk` (Android 17 / `android-37.0`, Build-Tools `36.0.0`, Platform-Tools/`adb`).
   * **Workflow:** Edit/generate code with Antigravity; compile and deploy directly to a physical Android phone via USB/Wireless Debugging in Android Studio (or via Gradle + `adb` CLI to save RAM instead of running an emulator).
 
 ---
@@ -86,3 +87,4 @@ The user explicitly clarified that "iPod-style" does **not** mean a literal 2000
 ## 6. Decision & Change Log
 
 * **2026-12-09:** Initialized `README.md` and `CONTEXT.md` from architecture research and UI/UX direction. Target platform finalized as **Android** (with Google account login) using a **modern circular frosted-glass UI** with hybrid rotary + touch controls.
+* **2026-12-09:** Added standard Android `.gitignore` (including `.idea/`, `.kotlin/`, `.navigation/`, `*.hprof`) and verified Android Studio + SDK (`android-37.0`, Build-Tools `36.0.0`, OpenJDK 25 JBR) installation.
