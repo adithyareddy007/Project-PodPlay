@@ -119,9 +119,9 @@ fun MiniPlayer(
 }
 
 @Composable
-fun TrackArtwork(url: String?, modifier: Modifier = Modifier) {
+fun TrackArtwork(url: String?, modifier: Modifier = Modifier, cornerRadius: androidx.compose.ui.unit.Dp = 10.dp) {
     Box(
-        modifier = modifier.clip(RoundedCornerShape(10.dp)).background(PodPlayColors.Deck),
+        modifier = modifier.clip(RoundedCornerShape(cornerRadius)).background(PodPlayColors.Deck),
         contentAlignment = Alignment.Center
     ) {
         Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = PodPlayColors.AccentIce)

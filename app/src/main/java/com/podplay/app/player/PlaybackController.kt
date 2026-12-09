@@ -180,6 +180,7 @@ class PlaybackController(
                     currentIndex = index,
                     isPlaying = false,
                     isBuffering = true,
+                    audioMimeType = null,
                     errorMessage = null,
                     positionMs = 0L,
                     durationMs = track.durationMs
@@ -249,6 +250,17 @@ class PlaybackController(
         mc.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.update { it.copy(isPlaying = isPlaying) }
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                if (mc.currentMediaItem?.mediaId != _state.value.currentTrack?.id) return
+                val mimeType = tracks.groups.asSequence()
+                    .filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
+                    .flatMap { group ->
+                        (0 until group.length).asSequence().filter(group::isTrackSelected)
+                            .map { group.getTrackFormat(it).sampleMimeType }
+                    }.firstOrNull()
+                _state.update { it.copy(audioMimeType = mimeType) }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
