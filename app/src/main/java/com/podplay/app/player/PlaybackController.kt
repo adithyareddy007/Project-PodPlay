@@ -72,6 +72,15 @@ class PlaybackController(
         startPlaybackForIndex(index, fetchRadioIfSingle = queue.size <= 1)
     }
 
+    fun stopPlayback() {
+        playJob?.cancel()
+        controller?.stop()
+        controller?.clearMediaItems()
+        _state.update { state ->
+            PlayerUiState(repeatMode = state.repeatMode, isShuffleEnabled = state.isShuffleEnabled)
+        }
+    }
+
     fun playFromQueue(index: Int) {
         val queue = _state.value.queue
         if (index !in queue.indices) return
@@ -184,7 +193,7 @@ class PlaybackController(
                     it.copy(
                         isBuffering = false,
                         isPlaying = false,
-                        errorMessage = "Stream protected or unavailable (sign in or retry)"
+                        errorMessage = "The audio stream is unavailable. Try the video player."
                     )
                 }
                 return@launch

@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -47,12 +46,10 @@ fun DynamicBlurredBackdrop(
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF1E3A5F).copy(alpha = 0.55f),
-                            Color(0xFF1A1638).copy(alpha = 0.45f),
+                            Color(0xFF374C69),
+                            Color(0xFF25283D),
                             PodPlayColors.Obsidian
-                        ),
-                        center = Offset(380f, 360f),
-                        radius = 1200f
+                        )
                     )
                 )
         )
@@ -60,7 +57,7 @@ fun DynamicBlurredBackdrop(
         Crossfade(targetState = artworkUrl, label = "backdropArt") { url ->
             if (!url.isNullOrBlank()) {
                 val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Modifier.blur(56.dp)
+                    Modifier.blur(42.dp)
                 } else {
                     Modifier
                 }
@@ -70,7 +67,7 @@ fun DynamicBlurredBackdrop(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .alpha(0.52f)
+                        .alpha(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.68f else 0.18f)
                         .then(blurModifier)
                 )
             }
@@ -83,9 +80,9 @@ fun DynamicBlurredBackdrop(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0x8A070B12),
-                            Color(0x660A101B),
-                            Color(0xCC06090F)
+                            Color(0x8F0B0E14),
+                            Color(0x8A0B0E14),
+                            Color(0xE60B0E14)
                         )
                     )
                 )

@@ -1,11 +1,12 @@
 package com.podplay.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,12 +45,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Tactile frosted-glass rotary scroll wheel inspired by classic iPod wheels,
- * built for one-handed thumb scrolling + quick transport taps alongside touch lists.
+ * Rotary scrolling and playback shortcuts for the browsing panel.
  */
 @Composable
 fun RotaryWheelControl(
     isPlaying: Boolean,
+    hasTrack: Boolean,
     onRotateStep: (Float) -> Unit,
     onCenterClick: () -> Unit,
     onPreviousClick: () -> Unit,
@@ -58,6 +61,7 @@ fun RotaryWheelControl(
     diameter: Dp = 204.dp
 ) {
     val haptics = LocalHapticFeedback.current
+    val rotateStep by rememberUpdatedState(onRotateStep)
     var wheelCenterPx by remember { mutableFloatStateOf(0f) }
     var activeAngle by remember { mutableFloatStateOf(0f) }
     var accumulatedTickAngle by remember { mutableFloatStateOf(0f) }
@@ -66,6 +70,7 @@ fun RotaryWheelControl(
         modifier = modifier
             .size(diameter)
             .frostedGlass(shape = CircleShape, strong = true)
+            .background(Color(0xFF171E2B))
             .onSizeChanged { size ->
                 wheelCenterPx = size.width / 2f
             }
@@ -73,6 +78,7 @@ fun RotaryWheelControl(
                 var prevAngle = 0f
                 detectDragGestures(
                     onDragStart = { offset ->
+                        accumulatedTickAngle = 0f
                         prevAngle = angleDegrees(offset.x - wheelCenterPx, offset.y - wheelCenterPx)
                         activeAngle = prevAngle
                     },
@@ -90,7 +96,7 @@ fun RotaryWheelControl(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             accumulatedTickAngle = 0f
                         }
-                        onRotateStep(delta)
+                        rotateStep(delta)
                     }
                 )
             },
@@ -133,7 +139,7 @@ fun RotaryWheelControl(
             // Glowing thumb indicator dot along the ring
             val thumbRad = activeAngle * PI / 180.0
             drawCircle(
-                color = PodPlayColors.AccentIce.copy(alpha = 0.85f),
+                color = PodPlayColors.AccentIce.copy(alpha = 0.65f),
                 radius = 5.dp.toPx(),
                 center = Offset(
                     center.x + (ringRadius * cos(thumbRad)).toFloat(),
@@ -142,52 +148,23 @@ fun RotaryWheelControl(
             )
         }
 
-        // Cardinal ring quick-tap buttons
-        Icon(
-            imageVector = Icons.Rounded.KeyboardArrowUp,
-            contentDescription = "Scroll Up",
-            tint = PodPlayColors.TextPrimary.copy(alpha = 0.85f),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 12.dp)
-                .size(28.dp)
-                .clickable(onClick = onUpClick)
-        )
-        Icon(
-            imageVector = Icons.Rounded.KeyboardArrowDown,
-            contentDescription = "Scroll Down",
-            tint = PodPlayColors.TextPrimary.copy(alpha = 0.85f),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp)
-                .size(28.dp)
-                .clickable(onClick = onDownClick)
-        )
-        Icon(
-            imageVector = Icons.Rounded.SkipPrevious,
-            contentDescription = "Previous",
-            tint = PodPlayColors.TextPrimary.copy(alpha = 0.85f),
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 14.dp)
-                .size(26.dp)
-                .clickable(onClick = onPreviousClick)
-        )
-        Icon(
-            imageVector = Icons.Rounded.SkipNext,
-            contentDescription = "Next",
-            tint = PodPlayColors.TextPrimary.copy(alpha = 0.85f),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 14.dp)
-                .size(26.dp)
-                .clickable(onClick = onNextClick)
-        )
+        IconButton(onClick = onUpClick, modifier = Modifier.align(Alignment.TopCenter)) {
+            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Scroll up")
+        }
+        IconButton(onClick = onDownClick, modifier = Modifier.align(Alignment.BottomCenter)) {
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Scroll down")
+        }
+        IconButton(onClick = onPreviousClick, enabled = hasTrack, modifier = Modifier.align(Alignment.CenterStart)) {
+            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous track")
+        }
+        IconButton(onClick = onNextClick, enabled = hasTrack, modifier = Modifier.align(Alignment.CenterEnd)) {
+            Icon(Icons.Rounded.SkipNext, contentDescription = "Next track")
+        }
 
         // Center frosted orb
         Box(
             modifier = Modifier
-                .size(76.dp)
+                .size(60.dp)
                 .frostedGlass(shape = CircleShape, strong = true)
                 .clickable {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -196,8 +173,16 @@ fun RotaryWheelControl(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play",
+                imageVector = when {
+                    !hasTrack -> Icons.Rounded.Search
+                    isPlaying -> Icons.Rounded.Pause
+                    else -> Icons.Rounded.PlayArrow
+                },
+                contentDescription = when {
+                    !hasTrack -> "Find a song"
+                    isPlaying -> "Pause"
+                    else -> "Play"
+                },
                 tint = PodPlayColors.TextPrimary,
                 modifier = Modifier.size(32.dp)
             )

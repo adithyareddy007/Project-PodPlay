@@ -1,18 +1,22 @@
 package com.podplay.app.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object PodPlayColors {
-    val Obsidian = Color(0xFF070B12)
+    val Obsidian = Color(0xFF0B0E14)
+    val Deck = Color(0xFF1A2230)
+    val DeckHighlight = Color(0xFF273243)
     val DeepSlate = Color(0xFF0E1522)
-    val AccentIce = Color(0xFF8FD3FF)
+    val AccentIce = Color(0xFFAACDFF)
     val AccentCyan = Color(0xFF64E8DE)
     val AccentViolet = Color(0xFFA992FF)
     val GlassFill = Color(0x28FFFFFF)
@@ -20,7 +24,7 @@ object PodPlayColors {
     val GlassBorder = Color(0x45FFFFFF)
     val GlassBorderSubtle = Color(0x22FFFFFF)
     val TextPrimary = Color(0xFFF6F9FF)
-    val TextSecondary = Color(0xB8DDE8F8)
+    val TextSecondary = Color(0xFFC3CEDF)
 }
 
 private val PodPlayDarkScheme = darkColorScheme(
@@ -36,8 +40,9 @@ private val PodPlayDarkScheme = darkColorScheme(
 
 private val PodPlayTypography = Typography(
     headlineMedium = TextStyle(
-        fontSize = 24.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontSize = 27.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-0.3).sp,
         color = PodPlayColors.TextPrimary
     ),
@@ -53,6 +58,7 @@ private val PodPlayTypography = Typography(
     ),
     bodyMedium = TextStyle(
         fontSize = 13.sp,
+        lineHeight = 18.sp,
         fontWeight = FontWeight.Normal,
         color = PodPlayColors.TextSecondary
     ),
@@ -68,7 +74,8 @@ private val PodPlayTypography = Typography(
 fun PodPlayTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = PodPlayDarkScheme,
-        typography = PodPlayTypography,
-        content = content
-    )
+        typography = PodPlayTypography
+    ) {
+        CompositionLocalProvider(LocalContentColor provides PodPlayColors.TextPrimary, content = content)
+    }
 }
