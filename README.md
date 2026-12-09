@@ -2,7 +2,7 @@
 
 A personal, native Android music streaming app powered by **YouTube Music** as the audio and recommendation source—designed around a **modern frosted-glass, circular UI** with **hybrid rotary-wheel and touch controls**.
 
-> **Status:** Planning & Pre-Scaffold (Android Studio SDK setup in progress)
+> **Status:** Initial Android App Built & Verified (`.\gradlew.bat assembleDebug` passes with `Gradle 9.6.0` / `AGP 9.5.0`)
 
 ---
 
@@ -27,12 +27,20 @@ PodPlay blends the tactile joy of a rotary wheel music player with a modern, eff
 
 ---
 
-## Planned Tech Stack
+## Tech Stack & Project Structure
 
-* **Language & UI:** Kotlin + Jetpack Compose (Material 3 base + custom Compose `Canvas` / `RenderEffect` blur & rotary gestures)
-* **Audio Engine:** AndroidX Media3 (`ExoPlayer` + `MediaSessionService`)
-* **YT Music Integration:** InnerTube API client (`InnerTubeX` / `zemer-cipher` or equivalent + `WebView` `CookieManager` & `poToken` handling)
-* **Local Storage:** Room (SQLite) + Android Keystore (`EncryptedSharedPreferences`)
+* **Language & UI:** Kotlin (`2.5.0`) + Jetpack Compose (`2026.08.00` BOM) + Coil 3 (`3.4.0`) + `RenderEffect` blur & custom `Canvas` rotary/scrub controls
+* **Audio Engine:** AndroidX Media3 (`ExoPlayer` + `MediaSessionService` + `OkHttpDataSource`)
+* **YT Music Integration:** Direct `InnerTubeClient` (`OkHttp` + `kotlinx.serialization`) with `/browse`, `/search`, `/next`, and `/player` endpoints + embedded `WebView` `CookieManager` (`SAPISIDHASH`) login
+* **Local Storage:** On-device Keystore AES-GCM encrypted session storage (`YtAuthManager`) + JSON-backed `LocalLibraryStore` (liked songs & play history)
+
+### Key Files
+* `app/src/main/java/com/podplay/app/MainActivity.kt` — Root Compose navigation, floating round mini-player, circular dock, and collapsible rotary wheel
+* `app/src/main/java/com/podplay/app/ui/components/RotaryWheelControl.kt` — Tactile frosted-glass rotary wheel with haptic ticks
+* `app/src/main/java/com/podplay/app/ui/components/CircularPlayerComponents.kt` — Radial scrub disc, floating mini-player, and circular nav dock
+* `app/src/main/java/com/podplay/app/data/ytmusic/InnerTubeClient.kt` — YouTube Music InnerTube client & radio recommendations
+* `app/src/main/java/com/podplay/app/data/auth/YtAuthManager.kt` — Keystore-encrypted YouTube Music cookie & `SAPISIDHASH` manager
+* `app/src/main/java/com/podplay/app/player/PodPlayMediaService.kt` — Background Media3 playback service
 
 ---
 

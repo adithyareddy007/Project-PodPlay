@@ -62,12 +62,13 @@ The user explicitly clarified that "iPod-style" does **not** mean a literal 2000
 
 ---
 
-## 4. Target Stack & Architecture Plan
+## 4. Implemented Architecture & Stack
 
-* **UI:** Kotlin + Jetpack Compose + Material 3 foundation + custom `Canvas` / gesture modifiers (`pointerInput` angle tracking for rotary wheel + `HapticFeedback`).
-* **Media Playback:** AndroidX **Media3 (`ExoPlayer`)** + `MediaSessionService` (background playback, notification/lock-screen controls, Bluetooth controls, gapless playback, `SimpleCache` for offline/buffered playback).
-* **Local Persistence:** **Room (SQLite)** for local favorites, play counts, queue state, and cached metadata.
-* **Networking:** Ktor or OkHttp + Kotlinx Serialization (depending on chosen InnerTube library).
+* **Build System:** Gradle `9.6.0` wrapper (`gradlew` / `gradlew.bat`), AGP `9.5.0` (built-in Kotlin `2.5.0`), `compileSdk = 37`, `minSdk = 26`, `targetSdk = 37`.
+* **UI:** Kotlin + Jetpack Compose (`2026.08.00` BOM) + Coil 3 (`3.4.0`) + `DynamicBlurredBackdrop` (`Modifier.blur` on Android 12+) + custom `RotaryWheelControl` and `CircularScrubDisc` (`Canvas` + `pointerInput` angle tracking + `HapticFeedback`).
+* **Media Playback:** AndroidX Media3 (`1.11.0`) `ExoPlayer` + `MediaSessionService` (`PodPlayMediaService`) + `PlaybackController` with automatic YT Music `/next` radio queueing.
+* **YT Music & Auth:** Direct `OkHttp` + `kotlinx.serialization` `InnerTubeClient` (`PoTokenProvider` hook ready for WebView BotGuard minting if streams return 403), `LoginWebViewScreen` capturing cookies via `CookieManager`, and `YtAuthManager` encrypting cookies via Android Keystore AES-GCM + generating `SAPISIDHASH` headers.
+* **Local Persistence:** `LocalLibraryStore` (SharedPreferences + JSON) for liked tracks and recently played history (can be upgraded to Room/SQLite later if needed).
 
 ---
 
@@ -88,3 +89,4 @@ The user explicitly clarified that "iPod-style" does **not** mean a literal 2000
 
 * **2026-12-09:** Initialized `README.md` and `CONTEXT.md` from architecture research and UI/UX direction. Target platform finalized as **Android** (with Google account login) using a **modern circular frosted-glass UI** with hybrid rotary + touch controls.
 * **2026-12-09:** Added standard Android `.gitignore` (including `.idea/`, `.kotlin/`, `.navigation/`, `*.hprof`) and verified Android Studio + SDK (`android-37.0`, Build-Tools `36.0.0`, OpenJDK 25 JBR) installation.
+* **2026-12-09:** Scaffolded the initial **PodPlay** Android project (`Gradle 9.6.0` wrapper, `AGP 9.5.0`, `compileSdk 37`), Media3 background service, `InnerTubeClient`, `WebView` cookie auth, circular frosted-glass screens, and tactile `RotaryWheelControl`. Aligned Compose BOM (`2026.08.00`) and Coil 3 (`3.4.0`) with `android-37.0` and verified `.\gradlew.bat assembleDebug` passes (`BUILD SUCCESSFUL`).
