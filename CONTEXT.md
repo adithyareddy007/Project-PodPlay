@@ -79,14 +79,25 @@ The user explicitly clarified that "iPod-style" does **not** mean a literal 2000
 * **Memory:** 16 GB DDR4-3200 SODIMM (~13.9 GB Windows-usable, 2.1 GB hardware-reserved for iGPU)
 * **Storage:** ~313 GB free on `C:\` (476 GB total)
 * **Toolchain Status:**
-  * **Android Studio:** Installed (`C:\Program Files\Android\Android Studio`), bundled JBR **OpenJDK 25.0.4.1**.
+  * **Android Studio:** Installed (`C:\Program Files\Android\Android Studio`, build `2026.2.3`), bundled JBR **OpenJDK 25.0.4.1** (`jbr-25`). *Note: Do not use JDK 26 in Android Studio's Download JDK dialog; point Gradle JDK to the bundled `jbr-25` (or JDK 25/21).*
   * **Android SDK:** Installed at `%LOCALAPPDATA%\Android\Sdk` (Android 17 / `android-37.0`, Build-Tools `36.0.0`, Platform-Tools/`adb`).
+  * **System PATH Java:** Not installed globally; Gradle CLI builds use Android Studio's JBR (`JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"`).
+  * **Build Status:** `.\gradlew.bat assembleDebug` verified passing (`BUILD SUCCESSFUL`), producing `app/build/outputs/apk/debug/app-debug.apk`.
   * **Workflow:** Edit/generate code with Antigravity; compile and deploy directly to a physical Android phone via USB/Wireless Debugging in Android Studio (or via Gradle + `adb` CLI to save RAM instead of running an emulator).
 
 ---
 
-## 6. Decision & Change Log
+## 6. Next Milestones & Runtime Notes
+
+* **On-Device Runtime Verification (Pending):** Test `LoginWebViewScreen` cookie capture, `HomeScreen` personalized feeds, `SearchScreen`, `RotaryWheelControl` haptics, and `PodPlayMediaService` live audio playback on a physical Android phone.
+* **Stream Protection Contingency:** If InnerTube `/player` stream URLs return `HTTP 403` on-device, implement an offscreen `WebView` BotGuard / `poToken` minter and wire it into `InnerTubeClient.poTokenProvider` (or integrate `InnerTubeX` / `zemer-cipher`).
+* **Planned Enhancements:** Media3 `SimpleCache` for offline track caching, Room/SQLite upgrade for larger local libraries/play stats, and synced lyrics via LRCLIB.
+
+---
+
+## 7. Decision & Change Log
 
 * **2026-12-09:** Initialized `README.md` and `CONTEXT.md` from architecture research and UI/UX direction. Target platform finalized as **Android** (with Google account login) using a **modern circular frosted-glass UI** with hybrid rotary + touch controls.
 * **2026-12-09:** Added standard Android `.gitignore` (including `.idea/`, `.kotlin/`, `.navigation/`, `*.hprof`) and verified Android Studio + SDK (`android-37.0`, Build-Tools `36.0.0`, OpenJDK 25 JBR) installation.
 * **2026-12-09:** Scaffolded the initial **PodPlay** Android project (`Gradle 9.6.0` wrapper, `AGP 9.5.0`, `compileSdk 37`), Media3 background service, `InnerTubeClient`, `WebView` cookie auth, circular frosted-glass screens, and tactile `RotaryWheelControl`. Aligned Compose BOM (`2026.08.00`) and Coil 3 (`3.4.0`) with `android-37.0` and verified `.\gradlew.bat assembleDebug` passes (`BUILD SUCCESSFUL`).
+* **2026-12-09:** Updated `README.md` and `CONTEXT.md` with full implemented feature inventory, `jbr-25` Gradle JDK setup guidance, phone run/APK install steps, and pending on-device runtime milestones.
