@@ -46,10 +46,13 @@ fun LoginWebViewScreen(
 ) {
     var statusText by remember { mutableStateOf("Sign in to your Google / YouTube Music account") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var captured by remember { mutableStateOf(false) }
 
     fun tryExtractCookies() {
+        if (captured) return
         val cookies = CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()
         if (cookies.contains("SAPISID=") || cookies.contains("__Secure-3PAPISID=")) {
+            captured = true
             onCookiesCaptured(cookies)
         } else {
             statusText = "Waiting for YouTube Music session cookie…"

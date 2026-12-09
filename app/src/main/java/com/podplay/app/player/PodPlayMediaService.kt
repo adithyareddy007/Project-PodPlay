@@ -25,7 +25,9 @@ class PodPlayMediaService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val app = application as PodPlayApp
+        val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         val dataSourceFactory = OkHttpDataSource.Factory(app.innerTubeClient.okHttpClient)
+            .setDefaultRequestProperties(mapOf("User-Agent" to userAgent))
 
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))

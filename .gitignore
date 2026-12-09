@@ -49,3 +49,7 @@ captures/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Local developer notes & documentation
+docs/local/
+

@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
  * Connects Compose UI to PodPlayMediaService, resolves InnerTube audio URLs,
  * and auto-populates Up Next radio recommendations.
  */
+@androidx.media3.common.util.UnstableApi
 class PlaybackController(
     private val context: Context,
     private val repository: YtMusicRepository,
@@ -61,9 +62,13 @@ class PlaybackController(
         }
     }
 
+    private val playedShuffleIndices = mutableSetOf<Int>()
+
     fun playTrack(track: Track, queueContext: List<Track> = emptyList()) {
+        playedShuffleIndices.clear()
         val queue = if (queueContext.any { it.id == track.id }) queueContext else listOf(track)
         val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        playedShuffleIndices.add(index)
         _state.update {
             it.copy(
                 currentTrack = track,
@@ -80,6 +85,7 @@ class PlaybackController(
 
     fun stopPlayback() {
         playJob?.cancel()
+        playedShuffleIndices.clear()
         controller?.stop()
         controller?.clearMediaItems()
         _state.update { state ->
@@ -90,6 +96,7 @@ class PlaybackController(
     fun playFromQueue(index: Int) {
         val queue = _state.value.queue
         if (index !in queue.indices) return
+        playedShuffleIndices.add(index)
         startPlaybackForIndex(index, fetchRadioIfSingle = false)
     }
 
@@ -125,8 +132,20 @@ class PlaybackController(
         val queue = current.queue
         if (queue.isEmpty()) return
 
+        playedShuffleIndices.add(current.currentIndex)
+
         val nextIdx = if (current.isShuffleEnabled && queue.size > 1) {
-            (queue.indices - current.currentIndex).random()
+            val unplayed = queue.indices.filter { it !in playedShuffleIndices }
+            if (unplayed.isEmpty()) {
+                if (current.repeatMode == RepeatMode.ALL) {
+                    playedShuffleIndices.clear()
+                    (queue.indices - current.currentIndex).random()
+                } else {
+                    return
+                }
+            } else {
+                unplayed.random()
+            }
         } else if (current.currentIndex + 1 < queue.size) {
             current.currentIndex + 1
         } else if (current.repeatMode == RepeatMode.ALL) {
@@ -134,6 +153,7 @@ class PlaybackController(
         } else {
             return
         }
+        playedShuffleIndices.add(nextIdx)
         startPlaybackForIndex(nextIdx, fetchRadioIfSingle = false)
     }
 
@@ -239,12 +259,13 @@ class PlaybackController(
             mc.setMediaItem(mediaItem)
             mc.prepare()
             mc.playWhenReady = playWhenResolved
-            localStore.recordPlay(track)
             if (resolved.durationMs > 0L) {
                 _state.update { it.copy(durationMs = resolved.durationMs) }
             }
         }
     }
+
+    private var recordedPlayForTrackId: String? = null
 
     private fun attachPlayerListener(mc: MediaController) {
         mc.addListener(object : Player.Listener {
@@ -270,6 +291,13 @@ class PlaybackController(
                         isBuffering = playbackState == Player.STATE_BUFFERING,
                         durationMs = mc.duration.takeIf { d -> d > 0 } ?: it.durationMs
                     )
+                }
+                if (playbackState == Player.STATE_READY && mc.playWhenReady) {
+                    val track = _state.value.currentTrack
+                    if (track != null && recordedPlayForTrackId != track.id) {
+                        recordedPlayForTrackId = track.id
+                        localStore.recordPlay(track)
+                    }
                 }
                 if (playbackState == Player.STATE_ENDED) {
                     if (_state.value.repeatMode == RepeatMode.ONE) {

@@ -1,7 +1,10 @@
 package com.podplay.app.data.model
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 data class Track(
     val id: String,
@@ -14,6 +17,7 @@ data class Track(
     val isExplicit: Boolean = false
 )
 
+@Immutable
 @Serializable
 data class MusicShelf(
     val title: String,
@@ -22,6 +26,7 @@ data class MusicShelf(
     val isCircularRow: Boolean = false
 )
 
+@Immutable
 @Serializable
 data class PlaylistSummary(
     val id: String,
@@ -30,6 +35,7 @@ data class PlaylistSummary(
     val artworkUrl: String? = null
 )
 
+@Immutable
 @Serializable
 data class HomeFeed(
     val shelves: List<MusicShelf> = emptyList(),
@@ -37,6 +43,7 @@ data class HomeFeed(
     val statusNote: String? = null
 )
 
+@Immutable
 @Serializable
 data class AuthState(
     val isSignedIn: Boolean = false,
@@ -59,6 +66,7 @@ enum class RepeatMode {
     ONE
 }
 
+@Stable
 data class PlayerUiState(
     val currentTrack: Track? = null,
     val queue: List<Track> = emptyList(),

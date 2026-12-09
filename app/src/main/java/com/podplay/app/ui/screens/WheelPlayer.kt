@@ -36,9 +36,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.podplay.app.PodPlayApp
+import com.podplay.app.AppContainer
 import com.podplay.app.data.model.*
 import com.podplay.app.ui.components.RotaryWheelControl
 import com.podplay.app.ui.components.TrackArtwork
@@ -90,13 +91,14 @@ private val edge = Color(0xFF343434)
 private val chassis = Color(0xFF121212)
 
 @Composable
-fun WheelPlayer(app: PodPlayApp, session: BrowserSession) {
+fun WheelPlayer(app: AppContainer, session: BrowserSession) {
+    val context = LocalContext.current
     val player = app.playbackController
     val state by player.state.collectAsStateWithLifecycle()
     val liked by app.localStore.likedTracks.collectAsStateWithLifecycle()
     val recent by app.localStore.recentTracks.collectAsStateWithLifecycle()
     val account by app.authManager.authState.collectAsStateWithLifecycle()
-    val prefs = remember { app.getSharedPreferences("browser", 0) }
+    val prefs = remember(context) { context.getSharedPreferences("browser", 0) }
     var useAudius by remember { mutableStateOf(prefs.getBoolean("use_audius", false)) }
     val source = if (useAudius) "Audius" else "YouTube Music"
     val page = session.stack.last()
@@ -231,7 +233,7 @@ fun WheelPlayer(app: PodPlayApp, session: BrowserSession) {
             Panel.SETTINGS -> {
                 add(Entry("Music source", source) {
                     useAudius = !useAudius
-                    prefs.edit().putBoolean("use_audius", useAudius).apply()
+                    prefs.edit { putBoolean("use_audius", useAudius) }
                 })
                 add(Entry("Shuffle", if (state.isShuffleEnabled) "On" else "Off") { player.toggleShuffle() })
                 add(Entry("Repeat", state.repeatMode.name.lowercase().replaceFirstChar { it.uppercase() }) { player.cycleRepeatMode() })
@@ -486,7 +488,8 @@ private fun DeviceIndicators(modifier: Modifier) {
                 ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
             bluetoothAudio = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
                 it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                    (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                        (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
             }
             battery = power.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
             delay(3000)

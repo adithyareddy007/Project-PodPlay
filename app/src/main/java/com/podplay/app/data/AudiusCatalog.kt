@@ -30,10 +30,13 @@ class AudiusCatalog(private val client: OkHttpClient) {
     suspend fun collections(albums: Boolean): List<PlaylistSummary> =
         items(if (albums) "playlists/new-releases" else "playlists/trending")
             .filter { it.optBoolean("is_album") == albums }
-            .map {
+            .mapNotNull {
+                val id = it.optString("id").takeIf { id -> id.isNotBlank() } ?: return@mapNotNull null
+                val title = it.optString("playlist_name").ifBlank { it.optString("title") }
+                if (title.isBlank()) return@mapNotNull null
                 PlaylistSummary(
-                    id = "audius:" + it.getString("id"),
-                    title = it.getString("playlist_name"),
+                    id = "audius:$id",
+                    title = title,
                     subtitle = it.optJSONObject("user")?.optString("name").orEmpty(),
                     artworkUrl = artwork(it)
                 )
@@ -48,13 +51,15 @@ class AudiusCatalog(private val client: OkHttpClient) {
         obj.optJSONObject("artwork")?.optString("480x480")?.takeIf { it.startsWith("https://") }
 
     private fun track(obj: JSONObject, album: String = ""): Track? {
-        if (!obj.optBoolean("is_streamable") || obj.optBoolean("is_stream_gated")) return null
+        if (!obj.optBoolean("is_streamable", true) || obj.optBoolean("is_stream_gated")) return null
+        val id = obj.optString("id").takeIf { it.isNotBlank() } ?: return null
+        val title = obj.optString("title").takeIf { it.isNotBlank() } ?: return null
         return Track(
-            id = "audius:" + obj.getString("id"),
-            title = obj.getString("title"),
+            id = "audius:$id",
+            title = title,
             artist = obj.optJSONObject("user")?.optString("name").orEmpty(),
             album = album.ifBlank { obj.optJSONObject("album_backlink")?.optString("playlist_name").orEmpty() },
-            durationMs = obj.optLong("duration") * 1000,
+            durationMs = obj.optLong("duration", 0L) * 1000,
             artworkUrl = artwork(obj)
         )
     }

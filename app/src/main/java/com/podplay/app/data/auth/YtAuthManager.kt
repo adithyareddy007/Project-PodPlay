@@ -53,6 +53,10 @@ class YtAuthManager(context: Context) {
             .remove(KEY_ACCOUNT_HINT)
             .apply()
         _authState.value = AuthState()
+        runCatching {
+            android.webkit.CookieManager.getInstance().removeAllCookies(null)
+            android.webkit.CookieManager.getInstance().flush()
+        }
     }
 
     fun buildAuthorizationHeader(origin: String = YT_MUSIC_ORIGIN): String? {
