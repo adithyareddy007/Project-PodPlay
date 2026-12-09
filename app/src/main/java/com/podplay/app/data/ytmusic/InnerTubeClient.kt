@@ -66,6 +66,11 @@ class InnerTubeClient(
         )
     }
 
+    suspend fun playlistTracks(id: String): List<Track> = withContext(Dispatchers.IO) {
+        val root = postInnerTube("browse", buildWebRemixBody { put("browseId", id) })
+        extractTracksFromRenderers(root).distinctBy { it.id }
+    }
+
     suspend fun fetchLikedAndLibrary(): List<PlaylistSummary> = withContext(Dispatchers.IO) {
         if (!authManager.authState.value.isSignedIn) return@withContext emptyList()
         val payload = buildWebRemixBody {

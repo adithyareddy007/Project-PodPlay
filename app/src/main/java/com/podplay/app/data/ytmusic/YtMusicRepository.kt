@@ -1,11 +1,13 @@
 package com.podplay.app.data.ytmusic
 
+import com.podplay.app.data.AudiusCatalog
 import com.podplay.app.data.local.LocalLibraryStore
 import com.podplay.app.data.model.HomeFeed
 import com.podplay.app.data.model.MusicShelf
 import com.podplay.app.data.model.PlaylistSummary
 import com.podplay.app.data.model.SearchFilter
 import com.podplay.app.data.model.Track
+import kotlinx.coroutines.CancellationException
 
 /**
  * Coordinates InnerTube network calls with local history/favorites.
@@ -14,6 +16,9 @@ class YtMusicRepository(
     val innerTube: InnerTubeClient,
     val localStore: LocalLibraryStore
 ) {
+    val audius = AudiusCatalog(innerTube.okHttpClient)
+    private val extractor by lazy { YouTubeAudioExtractor(innerTube.okHttpClient) }
+
     suspend fun loadHomeFeed(): HomeFeed {
         return runCatching { innerTube.fetchHomeFeed() }
             .getOrElse { err ->
@@ -48,6 +53,17 @@ class YtMusicRepository(
     }
 
     suspend fun resolveStreamUrl(videoId: String): ResolvedStream? {
-        return runCatching { innerTube.resolveAudioStream(videoId) }.getOrNull()
+        if (videoId.startsWith("audius:")) {
+            val id = videoId.removePrefix("audius:")
+            if (id.isEmpty() || !id.all { it.isLetterOrDigit() }) return null
+            return ResolvedStream("https://api.audius.co/v1/tracks/$id/stream?app_name=PodPlay", "audio/mpeg", 0, 0)
+        }
+        return try {
+            extractor.resolve(videoId)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        } ?: runCatching { innerTube.resolveAudioStream(videoId) }.getOrNull()
     }
 }

@@ -16,6 +16,9 @@ import com.podplay.app.data.model.Track
 import com.podplay.app.data.ytmusic.YtMusicRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -43,20 +46,23 @@ class PlaybackController(
     private var playJob: Job? = null
     private var progressJob: Job? = null
 
+    private var connection: Deferred<MediaController>? = null
+    private var playWhenResolved = true
+
     fun connect() {
-        if (controller != null) return
-        scope.launch {
+        if (controller != null || connection?.isActive == true) return
+        connection = scope.async {
             val token = SessionToken(context, ComponentName(context, PodPlayMediaService::class.java))
-            val mc = runCatching { MediaController.Builder(context, token).buildAsync().await() }.getOrNull()
-                ?: return@launch
-            controller = mc
-            attachPlayerListener(mc)
-            startProgressTicker()
+            MediaController.Builder(context, token).buildAsync().await().also { mc ->
+                controller = mc
+                attachPlayerListener(mc)
+                startProgressTicker()
+            }
         }
     }
 
     fun playTrack(track: Track, queueContext: List<Track> = emptyList()) {
-        val queue = if (queueContext.isNotEmpty()) queueContext else listOf(track)
+        val queue = if (queueContext.any { it.id == track.id }) queueContext else listOf(track)
         val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         _state.update {
             it.copy(
@@ -88,15 +94,20 @@ class PlaybackController(
     }
 
     fun togglePlayPause() {
-        val mc = controller ?: return
-        if (mc.isPlaying) {
+        val current = _state.value
+        if (current.currentTrack == null) return
+        val mc = controller
+        if (current.isBuffering && mc?.currentMediaItem == null) {
+            playWhenResolved = !playWhenResolved
+            return
+        }
+        if (mc == null || current.errorMessage != null || mc.playbackState == Player.STATE_IDLE) {
+            startPlaybackForIndex(current.currentIndex, fetchRadioIfSingle = false)
+        } else if (mc.playWhenReady && mc.playbackState != Player.STATE_ENDED) {
             mc.pause()
         } else {
-            if (mc.playbackState == Player.STATE_IDLE && _state.value.currentTrack != null) {
-                startPlaybackForIndex(_state.value.currentIndex.coerceAtLeast(0), fetchRadioIfSingle = false)
-            } else {
-                mc.play()
-            }
+            if (mc.playbackState == Player.STATE_ENDED) mc.seekTo(0L)
+            mc.play()
         }
     }
 
@@ -159,20 +170,23 @@ class PlaybackController(
         val track = queue.getOrNull(index) ?: return
 
         playJob?.cancel()
+        controller?.stop()
+        controller?.clearMediaItems()
+        playWhenResolved = true
         playJob = scope.launch {
             _state.update {
                 it.copy(
                     currentTrack = track,
                     currentIndex = index,
+                    isPlaying = false,
                     isBuffering = true,
                     errorMessage = null,
                     positionMs = 0L,
                     durationMs = track.durationMs
                 )
             }
-            localStore.recordPlay(track)
 
-            if (fetchRadioIfSingle) {
+            if (fetchRadioIfSingle && !track.id.startsWith("audius:")) {
                 launch {
                     val radio = repository.fetchRadioRecommendations(track)
                     if (radio.isNotEmpty()) {
@@ -188,22 +202,25 @@ class PlaybackController(
             }
 
             val resolved = repository.resolveStreamUrl(track.id)
+            ensureActive()
             if (resolved == null) {
                 _state.update {
                     it.copy(
                         isBuffering = false,
                         isPlaying = false,
-                        errorMessage = "The audio stream is unavailable. Try the video player."
+                        errorMessage = "This source did not provide audio for this track. Select to retry."
                     )
                 }
                 return@launch
             }
 
-            val mc = controller ?: run {
-                connect()
-                delay(400)
-                controller
-            } ?: return@launch
+            connect()
+            val mc = controller ?: runCatching { connection?.await() }.getOrNull()
+            ensureActive()
+            if (mc == null) {
+                _state.update { it.copy(isBuffering = false, errorMessage = "Player connection failed. Select to retry.") }
+                return@launch
+            }
 
             val mediaItem = MediaItem.Builder()
                 .setMediaId(track.id)
@@ -220,7 +237,8 @@ class PlaybackController(
 
             mc.setMediaItem(mediaItem)
             mc.prepare()
-            mc.play()
+            mc.playWhenReady = playWhenResolved
+            localStore.recordPlay(track)
             if (resolved.durationMs > 0L) {
                 _state.update { it.copy(durationMs = resolved.durationMs) }
             }
@@ -234,6 +252,7 @@ class PlaybackController(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (mc.currentMediaItem?.mediaId != _state.value.currentTrack?.id) return
                 _state.update {
                     it.copy(
                         isBuffering = playbackState == Player.STATE_BUFFERING,
