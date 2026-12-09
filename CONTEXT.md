@@ -1,0 +1,88 @@
+# PodPlay — Research & Project Context
+
+> **Purpose:** Living context document capturing all research, architecture decisions, design constraints, and environment details for **PodPlay**. Keep this file (and `README.md`) updated whenever major design or implementation changes are made.
+
+---
+
+## 1. Project Goals & Constraints
+
+* **Goal:** Build a personal-use, native Android music streaming app that uses **YouTube Music** for audio streaming and personalized recommendations.
+* **Zero Backend / Zero Cost:**
+  * 100% free to build and run—uses free Android tooling and direct APK sideloading/ADB deployment (no Google Play Developer fee, no 7-day re-signing expiration).
+  * No custom backend server; the app runs natively on the phone and only uses the network to communicate with YouTube Music (and optional lyrics/metadata services like LRCLIB).
+* **Authentication:** Supports logging into the user's Google / YouTube Music account so the app surfaces real personal recommendations (Home feed, mixes, Liked Songs, Library).
+
+---
+
+## 2. Ecosystem & Technical Research
+
+### Reference Clients Studied
+Modern open-source third-party YouTube Music clients demonstrate that rich native clients are viable without an intermediary backend:
+* **LastWave** (`Clash-Projects/LastWave-Native`, `LastWave-Desktop`): Material 3 Expressive / "Liquid Glass" UI, USB DAC bit-perfect output, EQ, LRCLIB synced lyrics.
+* **BitChord** (`kushagrasinghx/BitChord`): Apple Music–inspired dynamic album-art theming / Liquid Glass UI, animated lyrics, offline downloads, gapless/crossfade playback.
+* **Metrolist** (`MetrolistGroup/Metrolist`), **SimpMusic** (`maxrave-dev/SimpMusic`), **Flow** (`Flow-Tube/Flow`), **Kreate**, **Echo**, **ArchiveTune**: Community clients built around Kotlin, Jetpack Compose, and YouTube's internal **InnerTube API**.
+
+### How YouTube Music Integration Works (InnerTube API)
+Clients communicate directly with `youtubei/v1/...`:
+* `/browse` — Home feed, personalized shelves/mixes, charts, moods, and user library.
+* `/search` — Songs, albums, artists, playlists, videos.
+* `/next` — "Up Next" / Radio queues and related tracks (core recommendation engine).
+* `/player` — Direct audio stream URLs (typically Opus/WebM or AAC/M4A).
+
+### Authentication Strategy (Personal Login)
+1. Embedded Android `WebView` navigates to `music.youtube.com` / Google Sign-In.
+2. User signs in normally (including 2FA).
+3. App reads session cookies via Android `CookieManager` (including `SAPISID`, `SID`, `HSID`, etc.) and stores them encrypted on-device (Android Keystore / `EncryptedSharedPreferences`).
+4. InnerTube requests include the stored cookies and computed `SAPISIDHASH` authorization header.
+5. *Operational caution:* Avoid aggressive bulk downloading to minimize any account flag risk on unofficial API usage.
+
+### Critical Technical Hurdle: Cipher & `poToken`
+YouTube protects direct stream URLs against `HTTP 403` errors and throttling using:
+1. **Signature / `n`-parameter cipher deobfuscation**
+2. **`poToken` (Proof of Origin / BotGuard)** validation
+
+**Candidate Kotlin Solutions (to evaluate during scaffolding):**
+* **InnerTubeX** (`MetrolistGroup/innertubex`): Kotlin Multiplatform InnerTube client handling streams, search, playlists, and player cipher logic.
+* **zemer-cipher** (`ZemerTeam/zemer-cipher`): Kotlin Android library focused on cipher deobfuscation, `n`-transform handling, and `poToken` generation.
+* **Offscreen WebView / JS Evaluator approach** (used in clients like AuraMusic / Flow / InnerTune forks) to mint valid `poToken` payloads locally on-device.
+
+---
+
+## 3. UI / UX Design Direction
+
+The user explicitly clarified that "iPod-style" does **not** mean a literal 2000s retro hardware replica:
+
+* **Theme:** Cohesive **blur / frosted-glass aesthetic** across the entire app, dynamically tinted by the active track's album art (using Android 12+ `RenderEffect` / Compose `Modifier.blur` with smooth gradient scrim fallbacks for older Android versions).
+* **Geometry:** Strongly **circular / round** visual language:
+  * Round **Now Playing** player with circular album art and a radial progress/scrub ring.
+  * Circular frosted-glass action buttons, rounded cards/pills, and a floating round mini-player dock.
+* **Interaction Model (Rotary + Touch Hybrid):**
+  * **Rotary / Scroll-Wheel Controls:** Circular wheel / arc dial for smooth thumb scrolling through menus, feeds, and playlists—plus radial scrubbing—paired with subtle `HapticFeedback`.
+  * **Touch-First Ease:** Every list item, button, card, and slider must also work cleanly via standard direct tapping and swiping so navigation never feels slow or restrictive.
+
+---
+
+## 4. Target Stack & Architecture Plan
+
+* **UI:** Kotlin + Jetpack Compose + Material 3 foundation + custom `Canvas` / gesture modifiers (`pointerInput` angle tracking for rotary wheel + `HapticFeedback`).
+* **Media Playback:** AndroidX **Media3 (`ExoPlayer`)** + `MediaSessionService` (background playback, notification/lock-screen controls, Bluetooth controls, gapless playback, `SimpleCache` for offline/buffered playback).
+* **Local Persistence:** **Room (SQLite)** for local favorites, play counts, queue state, and cached metadata.
+* **Networking:** Ktor or OkHttp + Kotlinx Serialization (depending on chosen InnerTube library).
+
+---
+
+## 5. Verified Development Environment
+
+* **OS:** Windows 11 (`10.0.26300.0`)
+* **CPU:** AMD Ryzen 7 5800U with Radeon Graphics (8 cores / 16 logical processors)
+* **Memory:** 16 GB DDR4-3200 SODIMM (~13.9 GB Windows-usable, 2.1 GB hardware-reserved for iGPU)
+* **Storage:** ~313 GB free on `C:\` (476 GB total)
+* **Toolchain Status:**
+  * Android Studio currently being installed (SDK Platform 37.0, Build-Tools 36, Platform-Tools).
+  * **Workflow:** Edit/generate code with Antigravity; compile and deploy directly to a physical Android phone via USB/Wireless Debugging in Android Studio (or via Gradle + `adb` CLI to save RAM instead of running an emulator).
+
+---
+
+## 6. Decision & Change Log
+
+* **2026-12-09:** Initialized `README.md` and `CONTEXT.md` from architecture research and UI/UX direction. Target platform finalized as **Android** (with Google account login) using a **modern circular frosted-glass UI** with hybrid rotary + touch controls.
