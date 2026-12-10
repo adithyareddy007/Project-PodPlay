@@ -10,3 +10,8 @@
 - [x] Verify an in-place upgrade between local candidates signed with the distribution key. [Alpha milestones](../roadmap/milestones.md)
 - [x] Configure GitHub signing and verify the first signed alpha release, its checksum, and its signing certificate. [Alpha release](https://github.com/adithyareddy007/Project-PodPlay/releases/tag/v0.1.0-alpha)
 - [ ] Finish the device checklist for both catalogs, Bluetooth, and sign-in. [Device verification](../guides/device-verification.md)
+
+## Unreleased player redesign
+
+- [x] Build the portrait Home, Search and Now Playing screens with one shared wheel.
+- [ ] Check haptics, artwork, media volume and five-second seeking on a physical phone.

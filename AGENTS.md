@@ -3,10 +3,10 @@
 This document describes the product direction and repository conventions. See the [architecture overview](docs/architecture/overview.md) for implementation details, the [current sprint](docs/tracking/current-sprint.md) and [milestones](docs/roadmap/milestones.md) for verification status, and the [alpha release guide](docs/guides/alpha-release-guide.md) for publishing steps.
 
 ## 1. Product Direction & Aesthetics
-- PodPlay is a personal Android music player with a matte-black chassis and a SUDO-style display.
-- In portrait, display and click-wheel deck use a 52/48 split.
+- PodPlay is a personal Android music player with a matte-black chassis and a rounded near-black display.
+- In portrait, display and click-wheel deck use a 55/45 split.
 - Features white-dot Home selection, white track highlights, square cover artwork, and artwork-driven glow on Now Playing.
-- Supports dual interaction: direct touch and wheel navigation (4-row menu window shift, center to select/play, left/right skip, bottom toggle play/pause, Home navigation).
+- Supports dual interaction: direct touch and wheel navigation (25 degrees per step, center to select or toggle seek, left/right skip, bottom toggle play/pause, Home navigation).
 
 ## 2. Tech Stack & Dependencies
 - **Build** — Kotlin 2.5.0, Gradle 9.6.0 on JDK 25, AGP 9.5.3, and Java 17 source and target compatibility.
@@ -19,7 +19,7 @@ This document describes the product direction and repository conventions. See th
 ## 3. Architecture & Core Package Map
 - `MainActivity.kt`: Hosts Jetpack Compose.
 - `PodPlayApp.kt`: Initializes global store, repositories, auth manager, and playback controller.
-- `ui/screens/WheelPlayer.kt`: Screen stack coordinator & `BrowserSession` ViewModel.
+- `ui/screens/WheelPlayer.kt`: Navigation Compose host. `BrowserSession.kt` holds selection, search state and the shared wheel controller.
 - `ui/components/RotaryWheelControl.kt`: Angle-based drag input, haptics, and click-wheel touch zones.
 - `player/PodPlayMediaService.kt` owns the ExoPlayer playlist and resolves streams as tracks load.
 - `player/PlaybackController.kt` sends playback commands and exposes the session state through `PlayerUiState`.

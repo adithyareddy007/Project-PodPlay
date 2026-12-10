@@ -15,7 +15,13 @@ Requires Android 8.0 or newer. Open the downloaded APK on your phone to install 
 
 ---
 
-## ✨ Core Features
+## Unreleased interface
+
+The portrait player opens on Home. Tap Search or select it with the wheel, enter a query, and submit it with the keyboard. Tap a result or press the center button to start playback. On Now Playing, turn the wheel for volume or press the center button to switch to five-second seeking. HOME returns to the menu.
+
+Playlists, Artists, Albums, Songs and Settings show “Coming soon”. Search uses the saved catalog or defaults to YouTube Music.
+
+## Features in v0.1.0-alpha
 
 - **Home & Click Wheel Navigation**: Rotate to move through a four-row menu that shifts by one row at a time. Press the center to select, and use the wheel’s Home and playback buttons to navigate and control audio.
 - **Browse & Search**: Open playlists, artists, albums, and songs. Live search combines matching liked and recent tracks with results from the selected online catalog. Tap a song or select it with the wheel to open Now Playing.

@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object PodPlayColors {
+    val Display = Color(0xFF050505)
     val Obsidian = Color.Black
     val Deck = Color(0xFF191919)
     val DeckHighlight = Color(0xFF292929)
@@ -24,7 +25,7 @@ object PodPlayColors {
     val GlassBorder = Color(0x45FFFFFF)
     val GlassBorderSubtle = Color(0x22FFFFFF)
     val TextPrimary = Color.White
-    val TextSecondary = Color(0xFFACACAC)
+    val TextSecondary = Color(0xFF8E8E93)
 }
 
 private val PodPlayDarkScheme = darkColorScheme(

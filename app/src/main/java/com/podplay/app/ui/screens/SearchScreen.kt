@@ -1,136 +1,164 @@
 package com.podplay.app.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
-import com.podplay.app.data.model.SearchFilter
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.podplay.app.AppContainer
 import com.podplay.app.data.model.Track
+import com.podplay.app.ui.components.*
 import com.podplay.app.ui.theme.PodPlayColors
+import com.podplay.app.ui.theme.PodPlayTheme
 
 @Composable
-fun SearchScreen(
-    query: String,
-    selectedFilter: SearchFilter,
-    results: List<Track>,
-    isSearching: Boolean,
-    errorMessage: String?,
-    likedIds: Set<String>,
-    listState: LazyListState,
-    onQueryChange: (String) -> Unit,
-    onFilterChange: (SearchFilter) -> Unit,
-    onSubmitSearch: () -> Unit,
-    onPlayTrack: (Track, List<Track>) -> Unit,
-    onToggleLike: (Track) -> Unit,
-    modifier: Modifier = Modifier
+internal fun SearchPage(app: AppContainer, session: BrowserSession, back: () -> Unit, playing: () -> Unit) {
+    val state by session.search.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val field = remember { FocusRequester() }
+    fun submit() {
+        keyboard?.hide()
+        focus.clearFocus()
+        session.submit(app, context.getSharedPreferences("browser", 0).getBoolean("use_audius", false))
+    }
+    fun play(index: Int) {
+        val tracks = session.search.value.tracks
+        val track = tracks.getOrNull(index) ?: return
+        focus.clearFocus()
+        session.select(index)
+        app.playbackController.playTrack(track, tracks)
+        playing()
+    }
+    session.wheel.HandleWheel {
+        when (it) {
+            is WheelEvent.Rotate -> session.move(it.steps)
+            WheelEvent.Center -> {
+                val current = session.search.value
+                when {
+                    current.tracks.isNotEmpty() -> play(current.index)
+                    current.failed -> submit()
+                    !current.loading -> { field.requestFocus(); keyboard?.show() }
+                }
+            }
+            else -> Unit
+        }
+    }
+    SearchScreen(state, field, session::edit, ::submit, ::play, back)
+}
+
+@Composable
+private fun SearchScreen(
+    state: Results, field: FocusRequester, edit: (String) -> Unit,
+    submit: () -> Unit, play: (Int) -> Unit, back: () -> Unit
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = 16.dp)
-    ) {
-        Text(
-            text = "Search",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            singleLine = true,
-            placeholder = { Text("Songs and artists") },
-            leadingIcon = {
-                IconButton(onClick = onSubmitSearch, enabled = query.isNotBlank()) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Search")
-                }
-            },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+    Column(Modifier.fillMaxSize()) {
+        DisplayBar("SEARCH", back)
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+            BasicTextField(state.input, edit,
+                Modifier.fillMaxWidth().focusRequester(field).semantics { contentDescription = "Search songs, artists" },
+                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                cursorBrush = SolidColor(Color.White), singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
+                decorationBox = { input ->
+                    Row(Modifier.fillMaxWidth().height(48.dp).background(Color(0xFF1C1C1E), RoundedCornerShape(13.dp))
+                        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Search, null, Modifier.size(21.dp), PodPlayColors.TextSecondary)
+                        Box(Modifier.weight(1f).padding(start = 9.dp)) {
+                            if (state.input.isEmpty()) Text("Search songs, artists", color = PodPlayColors.TextSecondary)
+                            input()
+                        }
+                        if (state.input.isNotEmpty()) IconButton({ edit("") }, Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.Cancel, "Clear search", Modifier.size(18.dp), Color.Gray)
+                        }
                     }
+                })
+            Spacer(Modifier.height(10.dp))
+            if (state.failed) TextButton(submit, Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Catalog unavailable · Retry")
+            }
+            when {
+                state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                 }
-            },
-            shape = RoundedCornerShape(14.dp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() })
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(SearchFilter.entries) { filter ->
-                FilterChip(
-                    selected = filter == selectedFilter,
-                    onClick = { onFilterChange(filter) },
-                    label = { Text(filter.label) }
-                )
+                state.tracks.isNotEmpty() -> ResultList(state, play)
+                state.submitted && !state.failed -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    Text("NO RESULTS", color = PodPlayColors.TextSecondary, fontSize = 12.sp, letterSpacing = 2.sp)
+                }
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(12.dp))
-
+@Composable
+private fun ResultList(state: Results, play: (Int) -> Unit) {
+    val list = rememberLazyListState()
+    LaunchedEffect(state.index, state.tracks) {
+        val layout = list.layoutInfo
+        val item = layout.visibleItemsInfo.find { it.index == state.index }
         when {
-            isSearching -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = PodPlayColors.AccentIce)
+            item == null -> list.scrollToItem(state.index)
+            item.offset < 0 -> list.scrollBy(item.offset.toFloat())
+            item.offset + item.size > layout.viewportEndOffset ->
+                list.scrollBy((item.offset + item.size - layout.viewportEndOffset).toFloat())
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        itemsIndexed(state.tracks, key = { _, track -> track.id }) { index, track ->
+            val active = index == state.index
+            val ink = if (active) Color.Black else Color.White
+            val muted = if (active) Color(0xFF404044) else PodPlayColors.TextSecondary
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(if (active) Color.White else Color.Transparent)
+                .semantics { selected = active }.clickable { play(index) }.padding(7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                TrackArtwork(track.artworkUrl, Modifier.size(48.dp), 6.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, color = ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, color = muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (track.album.isNotBlank()) Text(track.album.uppercase(), Modifier.weight(.48f), color = muted,
+                    fontSize = 11.sp, letterSpacing = .7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (track.durationMs > 0) clockTime(track.durationMs) else "--:--", color = muted, fontSize = 12.sp)
             }
-            !errorMessage.isNullOrBlank() -> {
-                Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopCenter) {
-                    Text(text = errorMessage, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            else -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(results, key = { it.id }) { track ->
-                        TrackRow(
-                            track = track,
-                            isLiked = track.id in likedIds,
-                            onClick = { onPlayTrack(track, results) },
-                            onToggleLike = { onToggleLike(track) }
-                        )
-                    }
-                }
-            }
+        }
+    }
+}
+
+@Preview(widthDp = 412, heightDp = 892)
+@Composable
+private fun SearchPreview() {
+    val songs = listOf(Track("1", "Intro", "The xx", "xx", durationMs = 127000),
+        Track("2", "Angels", "The xx", "Coexist", durationMs = 171000))
+    PodPlayTheme {
+        DeviceShell(remember { WheelController() }) {
+            SearchScreen(Results("The xx", songs), remember { FocusRequester() }, {}, {}, {}, {})
         }
     }
 }

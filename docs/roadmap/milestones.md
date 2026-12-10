@@ -22,3 +22,7 @@ Distribution signing certificate SHA-256 — `a2786991dc2e5d4d8b263f73c2252092a2
 - Extend automated coverage for session and device controls, storage changes, and accessibility.
 - Profile startup, catalog fetches, and playback before adding caching or performance changes.
 - Revisit offline tracks and synced lyrics after the alpha baseline.
+
+## Unreleased click-wheel interface
+
+Home, Search and Now Playing share a portrait device shell. Playlists, Artists, Albums, Songs and Settings are placeholders in this build. The published alpha retains its original interface.

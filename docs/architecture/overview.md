@@ -40,16 +40,21 @@ stateDiagram-v2
     Error --> Idle : Reset / User Navigation
 ```
 
-## 4. Click-Wheel 4-Row Window Shift State Machine
+## 4. Display and wheel
+
+`DeviceShell` keeps the wheel outside the Navigation Compose host. Its portrait layout gives the display 55% of the available height and the deck 45%. Search expands while the keyboard is visible.
 
 ```mermaid
-stateDiagram-v2
-    [*] --> InWindow : Index in [WindowStart, WindowStart + 3]
-    InWindow --> ShiftDown : Rotate CW past WindowStart + 3
-    ShiftDown --> InWindow : WindowStart += 1
-    InWindow --> ShiftUp : Rotate CCW past WindowStart
-    ShiftUp --> InWindow : WindowStart -= 1
+graph LR
+    Ring[RotaryWheelControl] --> Wheel[WheelController]
+    Wheel -->|Home and transport| Host[WheelPlayer]
+    Wheel -->|Rotate and Center| Page[Resumed destination]
+    Page -->|Home and Search| Session[BrowserSession StateFlow]
+    Page -->|Seek| Player[PlaybackController]
+    Page -->|Volume| Audio[AudioManager]
 ```
+
+Each 25 degrees advances one step. Home shows all seven entries. Search keeps the highlighted song visible and sends the result list to Media3 as a queue. Now Playing uses five-second steps in seek mode.
 
 ## 5. Data & DI Architecture
 
