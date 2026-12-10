@@ -6,7 +6,8 @@
 
 - [x] Implement malformed-item handling in Audius, record actual playback in history, and use the Media3 playlist for the queue.
 - [x] Add pull-request checks and a gated workflow for signed alpha APKs.
-- [ ] Record the first successful GitHub Actions run for the updated workflow.
+- [x] Verify debug and release assembly, unit tests, and lint on GitHub Actions. [Passing run on PR #1](https://github.com/adithyareddy007/Project-PodPlay/actions/runs/48444762226)
+- [x] Confirm the updated app runs on a USB-connected phone. The maintainer reported the app working on December 10, 2026. On an Android 17 emulator, Audius playback and background next-track control worked, and an upgrade between two APKs signed with the same test key preserved the selected catalog.
 - [ ] Verify playback, sign-in behavior, system controls, and upgrade with the distribution APK on a supported device. [Device checklist](../guides/device-verification.md)
 - [ ] Publish the first signed alpha and record its checksum and signer. [Release guide](../guides/alpha-release-guide.md)
 

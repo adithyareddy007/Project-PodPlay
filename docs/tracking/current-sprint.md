@@ -6,5 +6,6 @@
 - [x] Add unit coverage for playback history, provider cancellation, and malformed Audius responses.
 - [x] Use Media3 as the playlist owner and restrict external controller commands.
 - [x] Constrain the account WebView and document the Google sign-in limitation.
-- [ ] Record phone checks for guest playback, Bluetooth, sign-in, and installation or upgrade using the distribution key.
+- [x] Record the maintainer’s USB phone smoke test and the passing GitHub Actions build, test, and lint checks. [Alpha milestones](../roadmap/milestones.md)
+- [ ] Record the distribution APK phone checklist for guest playback, Bluetooth, sign-in, and in-place upgrade. [Device verification](../guides/device-verification.md)
 - [ ] Configure signing in GitHub and verify the first release on Actions. [Alpha release guide](../guides/alpha-release-guide.md)
