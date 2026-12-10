@@ -7,6 +7,12 @@
 
 PodPlay is a native Android music player with a matte-black hardware click-wheel interface inspired by classic click-wheel media players. It streams music seamlessly through YouTube Music by default, with Audius available as an alternate public catalog. Playback runs locally via Jetpack Media3.
 
+## Download the alpha
+
+[Download PodPlay v0.1.0-alpha for Android](https://github.com/adithyareddy007/Project-PodPlay/releases/download/v0.1.0-alpha/PodPlay-v0.1.0-alpha.apk)
+
+Requires Android 8.0 or newer. Open the downloaded APK on your phone to install it. [Release notes and SHA-256 checksum](https://github.com/adithyareddy007/Project-PodPlay/releases/tag/v0.1.0-alpha)
+
 ---
 
 ## ✨ Core Features

@@ -7,5 +7,6 @@
 - [x] Use Media3 as the playlist owner and restrict external controller commands.
 - [x] Constrain the account WebView and document the Google sign-in limitation.
 - [x] Record the maintainer’s USB phone smoke test and the passing GitHub Actions build, test, and lint checks. [Alpha milestones](../roadmap/milestones.md)
-- [ ] Record the distribution APK phone checklist for guest playback, Bluetooth, sign-in, and in-place upgrade. [Device verification](../guides/device-verification.md)
-- [ ] Configure signing in GitHub and verify the first release on Actions. [Alpha release guide](../guides/alpha-release-guide.md)
+- [x] Verify an in-place upgrade between local candidates signed with the distribution key. [Alpha milestones](../roadmap/milestones.md)
+- [x] Configure GitHub signing and verify the first signed alpha release, its checksum, and its signing certificate. [Alpha release](https://github.com/adithyareddy007/Project-PodPlay/releases/tag/v0.1.0-alpha)
+- [ ] Finish the device checklist for both catalogs, Bluetooth, and sign-in. [Device verification](../guides/device-verification.md)
