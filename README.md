@@ -5,42 +5,41 @@
 [![Android Target SDK](https://img.shields.io/badge/Target%20SDK-37-orange.svg)](https://developer.android.com/)
 [![Kotlin Version](https://img.shields.io/badge/Kotlin-2.5.0-purple.svg)](https://kotlinlang.org)
 
-PodPlay is a native Android music player with a matte-black hardware click-wheel interface inspired by classic click-wheel media players. It streams music seamlessly through YouTube Music by default, with Audius available as an alternate public catalog. Playback runs locally via Jetpack Media3.
+PodPlay is a portrait Android music player with a click wheel, a matte-black display and backgrounds drawn from album artwork. Search uses YouTube Music by default and respects a previously saved Audius preference.
 
-## Download the alpha
+## Download
 
-[Download PodPlay v0.1.0-alpha for Android](https://github.com/adithyareddy007/Project-PodPlay/releases/download/v0.1.0-alpha/PodPlay-v0.1.0-alpha.apk)
+[Get PodPlay for Android](https://github.com/adithyareddy007/Project-PodPlay/releases) · [Changelog](CHANGELOG.md)
 
-Requires Android 8.0 or newer. Open the downloaded APK on your phone to install it. [Release notes and SHA-256 checksum](https://github.com/adithyareddy007/Project-PodPlay/releases/tag/v0.1.0-alpha)
+Requires Android 8.0 or newer. Expand **Assets** on the release you want and download the `.apk` file. Open it on your phone to install or update PodPlay. The accompanying `.sha256` file contains its checksum.
 
----
+## Using PodPlay v0.1.1-alpha
 
-## Unreleased interface
-
-The portrait player opens on Home. Tap Search or select it with the wheel, enter a query, and submit it with the keyboard. Tap a result or press the center button to start playback. On Now Playing, turn the wheel for volume. Press the center to scrub in five-second steps, or turn quickly for 15-second steps. Drag the timeline to seek by touch. Clearing PodPlay from Recents stops playback. HOME returns to the menu.
-
-Open Library for Queue and Recently Played. Hold the center button on Now Playing to open Queue, or hold it on a song for actions. Feed refreshes YouTube Music shelves after 15 minutes. Tap the device name to adjust volume, view the audio pipeline or select a Cast device on the same Wi-Fi. Settings and the four browsing categories in Library are placeholders.
-
-## Features in v0.1.0-alpha
-
-- **Home & Click Wheel Navigation**: Rotate to move through a four-row menu that shifts by one row at a time. Press the center to select, and use the wheel’s Home and playback buttons to navigate and control audio.
-- **Browse & Search**: Open playlists, artists, albums, and songs. Live search combines matching liked and recent tracks with results from the selected online catalog. Tap a song or select it with the wheel to open Now Playing.
-- **Now Playing Experience**: View cover art, track metadata, elapsed/remaining time, queue, and playback controls. Rotate the wheel to seek through tracks.
-- **Local library and account.** Liked songs and history are stored in app-private preferences. Optional YouTube Music session cookies are encrypted on-device using Android Keystore. Google may block embedded sign-in, and both catalogs can be used without signing in.
-- **Dual Catalogs**: YouTube Music (default) and Audius (alternate public catalog).
-
----
-
-## 🛠️ Tech Stack At-a-Glance
-
-| Layer | Technologies |
+| Control | Action |
 | --- | --- |
-| **UI & Layout** | Jetpack Compose BOM, Material 3, Coil 3.4.0 |
-| **Audio Playback** | Jetpack Media3 1.11.0, ExoPlayer, MediaSessionService |
-| **Data & Networking** | YouTube Music InnerTube, NewPipe Extractor v0.26.3, Audius, OkHttp 4.12.0 |
-| **State & Storage** | Coroutines & StateFlow, kotlinx.serialization, SharedPreferences, Android Keystore (AES-GCM) |
+| Turn the wheel | Move the highlight in a list or adjust volume in Now Playing |
+| Press the center | Open the highlighted item or toggle timeline selection |
+| Hold the center | Open Queue from Now Playing or show actions for a song |
+| Turn with the timeline selected | Seek 5 seconds per step, or 15 seconds when turning quickly |
+| Press HOME | Close the current overlay or return to Home |
+| Press left, right or bottom | Previous track, next track or play/pause |
 
----
+Tap rows to open them, drag the timeline to scrub, or swipe back from the left edge of the display. Timeline selection ends after four seconds of inactivity.
+
+- **Search** starts a new queue with the selected song. Hold the center to play it next or append it instead.
+- **Feed** shows YouTube Music shelves. It opens the saved feed first and refreshes data older than 15 minutes. Selecting a song queues the songs from its shelf.
+- **Library** opens Queue and Recently Played. A song counts after 30 seconds or half its duration, whichever comes first. PodPlay keeps the latest 100 tracks on the device.
+- **Now Playing** shows the current output. Tap its name or the Cast icon to adjust volume, inspect the audio pipeline or look for Cast devices. Connect both devices to the same Wi-Fi and grant local network access when prompted.
+
+Playback continues when you switch apps. Clearing PodPlay from Recents requests a playback stop and ends the Cast session.
+
+### Current limitations
+
+Settings, Playlists, Artists, Albums, Songs and non-song Feed items show “Coming soon”. Cast handoff and playback depend on the receiver and stream provider. Physical receiver testing is pending.
+
+## Built with
+
+Kotlin, Jetpack Compose, Material 3, Coil, AndroidX Palette, Media3 ExoPlayer and CastPlayer, Room, OkHttp and NanoHTTPD.
 
 ## 🚀 Quick Start & Building
 

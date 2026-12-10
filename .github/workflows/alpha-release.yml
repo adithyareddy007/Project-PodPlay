@@ -77,5 +77,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk="PodPlay-$GITHUB_REF_NAME.apk"
-          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
-            --verify-tag --prerelease --generate-notes
+          options=(--generate-notes)
+          if [[ "$GITHUB_REF_NAME" == "v0.1.1-alpha" ]]; then
+            awk '/^## / { if (found) exit; found = ($2 == "v0.1.1-alpha"); next } found' CHANGELOG.md > release-notes.md
+            grep -q '[[:alnum:]]' release-notes.md
+            options=(--notes-file release-notes.md)
+          fi
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" --verify-tag --prerelease "${options[@]}"

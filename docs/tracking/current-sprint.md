@@ -19,3 +19,4 @@
 - [ ] Verify USB and Bluetooth route changes, Cast transfer in both directions and receiver failure recovery with physical hardware.
 - [x] Center menus, add accelerated scrubbing, artwork backdrops, predictive navigation and launcher assets.
 - [x] Implement task removal cleanup, active output naming, pipeline diagnostics and a session-scoped Cast proxy.
+- [x] Prepare the v0.1.1-alpha README, changelog, version name and signed release workflow.

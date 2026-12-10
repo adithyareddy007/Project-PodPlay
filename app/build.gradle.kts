@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = providers.gradleProperty("podplayVersionCode").map(String::toInt).orElse(1).get()
-        versionName = providers.gradleProperty("podplayVersionName").orElse("0.1.0-alpha").get()
+        versionName = providers.gradleProperty("podplayVersionName").orElse("0.1.1-alpha").get()
     }
 
     if (releaseKeystore.isPresent) {

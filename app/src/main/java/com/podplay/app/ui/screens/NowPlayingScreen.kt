@@ -104,8 +104,11 @@ internal fun PlayerPage(player: PlaybackController, wheel: WheelController, navi
             else -> Unit
         }
     }
-    NowPlayingScreen(state.copy(positionMs = pending ?: state.positionMs), seeking, volume,
-        { if (seeking) exit() else back() }, { exit(); if (it == "output") output = true else navigate(it) }, ::scrub, ::commit)
+    val backdrop = if (output) Modifier.blur((24 * scale()).dp) else Modifier
+    Box(Modifier.fillMaxSize().then(backdrop)) {
+        NowPlayingScreen(state.copy(positionMs = pending ?: state.positionMs), seeking, volume,
+            { if (seeking) exit() else back() }, { exit(); if (it == "output") output = true else navigate(it) }, ::scrub, ::commit)
+    }
     androidx.compose.animation.AnimatedVisibility(output,
         enter = androidx.compose.animation.slideInVertically { it },
         exit = androidx.compose.animation.slideOutVertically { it }) {

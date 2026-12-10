@@ -28,3 +28,4 @@ This document tracks all known bugs, security items, and code debt from commit `
 - `[ ]` **[DEBT] Unused Components**: `CircularPlayerComponents` (`PlayerNavigation`, `MiniPlayer`).
 - [x] Provider requests propagate coroutine cancellation to OkHttp. [Cancellation tests](../../app/src/test/java/com/podplay/app/data/ProviderRequestsTest.kt)
 - [ ] Review hardcoded provider client versions and check TalkBack, touch targets, and contrast on a supported device.
+- [x] Improve output sheet readability by blurring the moving track title behind it on Android 12 and newer.
