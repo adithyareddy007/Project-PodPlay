@@ -1,15 +1,10 @@
-# Active Sprint: Phase 2 Testing & Feature Expansion
+# Alpha reliability sprint
 
-> **Domain**: Active Sprint Execution  
-> **Parent Hub**: [docs/README.md](../docs/README.md)  
-> **Full Backlog Reference**: [roadmap/backlog.md](../roadmap/backlog.md)
+[Documentation hub](../README.md) · [Backlog](../roadmap/backlog.md) · [Harsha’s review](https://github.com/adithyareddy007/Project-PodPlay/issues/2)
 
-## Current Objective
-Establish unit testing frameworks, execute physical device verification, clean up remaining dead code, and implement catalog response caching.
-
-## Execution Checklist
-
-- `[ ]` **Testing Infrastructure**: Set up unit test dependencies (JUnit, MockK, Coroutines Test) for `PlaybackController` and repositories.
-- `[ ]` **Physical Device Verification**: Execute manual test suite (`docs/guides/device-verification.md`) on connected phone.
-- `[ ]` **Dead Code Removal**: Purge unreferenced legacy screens and unused UI components.
-- `[ ]` **Catalog Feed Caching**: Implement in-memory caching layer for InnerTube browse/home feed responses.
+- [x] Keep the Gradle daemon on JDK 25 and add build, unit-test, and lint jobs.
+- [x] Add unit coverage for playback history, provider cancellation, and malformed Audius responses.
+- [x] Use Media3 as the playlist owner and restrict external controller commands.
+- [x] Constrain the account WebView and document the Google sign-in limitation.
+- [ ] Record phone checks for guest playback, Bluetooth, sign-in, and installation or upgrade using the distribution key.
+- [ ] Configure signing in GitHub and verify the first release on Actions. [Alpha release guide](../guides/alpha-release-guide.md)

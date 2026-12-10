@@ -1,11 +1,13 @@
 package com.podplay.app.data.ytmusic
 
 import com.podplay.app.data.auth.YtAuthManager
+import com.podplay.app.data.awaitResult
 import com.podplay.app.data.model.HomeFeed
 import com.podplay.app.data.model.MusicShelf
 import com.podplay.app.data.model.PlaylistSummary
 import com.podplay.app.data.model.SearchFilter
 import com.podplay.app.data.model.Track
+import com.podplay.app.data.providerResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -25,6 +27,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 data class ResolvedStream(
@@ -127,14 +130,22 @@ class InnerTubeClient(
             )
         )
 
+        var lastError: Exception? = null
+        var receivedResponse = false
         for (spec in clientAttempts) {
-            val stream = runCatching { requestPlayerStream(videoId, spec) }.getOrNull()
-            if (stream != null) return@withContext stream
+            val attempt = providerResult { requestPlayerStream(videoId, spec) }
+            if (attempt.isSuccess) {
+                receivedResponse = true
+                attempt.getOrNull()?.let { return@withContext it }
+            } else {
+                lastError = attempt.exceptionOrNull() as? Exception
+            }
         }
+        if (!receivedResponse) throw IOException("YouTube Music could not resolve the stream", lastError)
         null
     }
 
-    private fun requestPlayerStream(videoId: String, spec: PlayerClientSpec): ResolvedStream? {
+    private suspend fun requestPlayerStream(videoId: String, spec: PlayerClientSpec): ResolvedStream? {
         val poToken = poTokenProvider?.invoke()
         val payload = buildJsonObject {
             putJsonObject("context") {
@@ -193,7 +204,7 @@ class InnerTubeClient(
         )
     }
 
-    private fun postInnerTube(
+    private suspend fun postInnerTube(
         endpoint: String,
         body: JsonObject,
         clientNameId: String = "67",
@@ -219,12 +230,12 @@ class InnerTubeClient(
             }
         }
 
-        okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+        return okHttpClient.newCall(requestBuilder.build()).awaitResult { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful || raw.isBlank()) {
-                error("InnerTube $endpoint failed (${response.code})")
+                throw IOException("InnerTube $endpoint failed (${response.code})")
             }
-            return json.parseToJsonElement(raw).jsonObject
+            json.parseToJsonElement(raw).jsonObject
         }
     }
 

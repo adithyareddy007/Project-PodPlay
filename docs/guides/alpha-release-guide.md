@@ -1,31 +1,27 @@
 # PodPlay Alpha Release Guide
 
-> **Domain**: CI/CD & Release Operations  
-> **Parent Hub**: [docs/README.md](../README.md)  
-> **Workflow File**: [../../.github/workflows/alpha-release.yml](../../.github/workflows/alpha-release.yml)
+The workflow publishes signed alpha APKs and SHA-256 checksums to GitHub Releases. It accepts tags such as `v0.1.0-alpha` and `v0.1.0-alpha.2` on commits already in `main`. Beta and stable tags require their own release policy. [Workflow](../../.github/workflows/alpha-release.yml)
 
-This guide outlines how to tag, build, and publish the 1st Alpha release (`v0.1.0-alpha`) of PodPlay to GitHub Releases.
+## Verify the candidate
 
----
+Run Gradle with JDK 25 and Android SDK platform `platforms;android-37.0`.
 
-## 1. Local Verification Before Release
-Before tagging a release, ensure the app compiles and passes unit tests cleanly:
 ```powershell
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-.\gradlew.bat :app:assembleDebug
-.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
-The debug APK will be compiled at `app/build/outputs/apk/debug/app-debug.apk`.
 
----
+For a signed candidate, set `PODPLAY_KEYSTORE_FILE` to the local keystore path and supply `PODPLAY_KEYSTORE_PASSWORD`, `PODPLAY_KEY_ALIAS`, and `PODPLAY_KEY_PASSWORD` through your local secrets manager. Run `./gradlew :app:assembleRelease` with `-PpodplayVersionName` and a `-PpodplayVersionCode` greater than the APK used for the update test. [Device verification](device-verification.md)
 
-## 2. Tagging & Publishing via GitHub Actions
-GitHub Actions automates compiling and uploading the APK when a version tag is pushed:
+## Configure signing
 
-1. Create and push an annotated release tag:
+Create the GitHub environment `alpha-release`. Add the base64-encoded distribution keystore as `PODPLAY_KEYSTORE_BASE64`, plus `PODPLAY_KEYSTORE_PASSWORD`, `PODPLAY_KEY_ALIAS`, and `PODPLAY_KEY_PASSWORD`. Keep a protected backup of the keystore and credentials and record the public signer SHA-256 fingerprint with the release evidence. Preserve this signing identity for every update to the same package.
+
+## Publish from main
+
+1. After candidate verification, tag the reviewed commit on `main`.
    ```powershell
-   git tag -a v0.1.0-alpha -m "PodPlay 1st Alpha Release v0.1.0-alpha"
+   git tag -a v0.1.0-alpha -m "PodPlay v0.1.0-alpha"
    git push origin v0.1.0-alpha
    ```
-2. Navigate to your GitHub repository under **Actions** to watch the build pipeline run.
-3. Once completed successfully, check **Releases** on GitHub. You will find `PodPlay-v0.1.0-alpha.apk` attached automatically with generated release notes.
+2. The workflow runs the Android checks and verifies the signed APK. It uses the alpha workflow run number as the Android version code. Publish tags in release order to keep version codes increasing.
+3. Verify the APK and its `.sha256` file under GitHub Releases. Compare the signer with the recorded fingerprint and attach the Actions and device evidence to the roadmap.

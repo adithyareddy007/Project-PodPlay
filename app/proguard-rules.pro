@@ -21,3 +21,10 @@
 -keep class org.schabi.newpipe.extractor.ServiceList { *; }
 -keep class org.schabi.newpipe.extractor.stream.** { *; }
 -keep class org.schabi.newpipe.extractor.services.youtube.** { *; }
+
+# Rhino's optional desktop JavaBean-to-JSON adapter is unused by the extractor.
+-dontwarn java.beans.BeanDescriptor
+-dontwarn java.beans.BeanInfo
+-dontwarn java.beans.IntrospectionException
+-dontwarn java.beans.Introspector
+-dontwarn java.beans.PropertyDescriptor

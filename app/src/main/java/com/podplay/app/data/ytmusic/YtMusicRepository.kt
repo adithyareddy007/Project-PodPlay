@@ -1,13 +1,14 @@
 package com.podplay.app.data.ytmusic
 
 import com.podplay.app.data.AudiusCatalog
+import com.podplay.app.data.isAudiusId
 import com.podplay.app.data.local.LocalLibraryStore
 import com.podplay.app.data.model.HomeFeed
 import com.podplay.app.data.model.MusicShelf
 import com.podplay.app.data.model.PlaylistSummary
 import com.podplay.app.data.model.SearchFilter
 import com.podplay.app.data.model.Track
-import kotlinx.coroutines.CancellationException
+import com.podplay.app.data.providerResult
 
 /**
  * Coordinates InnerTube network calls with local history/favorites.
@@ -20,7 +21,7 @@ class YtMusicRepository(
     private val extractor by lazy { YouTubeAudioExtractor(innerTube.okHttpClient) }
 
     suspend fun loadHomeFeed(): HomeFeed {
-        return runCatching { innerTube.fetchHomeFeed() }
+        return providerResult { innerTube.fetchHomeFeed() }
             .getOrElse { err ->
                 val localRecent = localStore.recentTracks.value
                 val shelves = buildList {
@@ -40,30 +41,23 @@ class YtMusicRepository(
     }
 
     suspend fun searchTracks(query: String, filter: SearchFilter): Result<List<Track>> {
-        return runCatching { innerTube.search(query, filter) }
+        return providerResult { innerTube.search(query, filter) }
     }
 
     suspend fun loadLibraryPlaylists(): Result<List<PlaylistSummary>> {
-        return runCatching { innerTube.fetchLikedAndLibrary() }
+        return providerResult { innerTube.fetchLikedAndLibrary() }
     }
 
-    suspend fun fetchRadioRecommendations(seedTrack: Track): List<Track> {
-        return runCatching { innerTube.fetchUpNextRadio(seedTrack.id, seedTrack.playlistId) }
-            .getOrDefault(emptyList())
-    }
+    suspend fun fetchRadioRecommendations(seedTrack: Track): Result<List<Track>> =
+        providerResult { innerTube.fetchUpNextRadio(seedTrack.id, seedTrack.playlistId) }
 
     suspend fun resolveStreamUrl(videoId: String): ResolvedStream? {
         if (videoId.startsWith("audius:")) {
             val id = videoId.removePrefix("audius:")
-            if (id.isEmpty() || !id.all { it.isLetterOrDigit() }) return null
+            if (!isAudiusId(id)) return null
             return ResolvedStream("https://api.audius.co/v1/tracks/$id/stream?app_name=PodPlay", "audio/mpeg", 0, 0)
         }
-        return try {
-            extractor.resolve(videoId)
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            null
-        } ?: runCatching { innerTube.resolveAudioStream(videoId) }.getOrNull()
+        return providerResult { extractor.resolve(videoId) }.getOrNull()
+            ?: innerTube.resolveAudioStream(videoId)
     }
 }

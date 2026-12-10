@@ -9,7 +9,7 @@ PodPlay is a native Android music player with a matte-black hardware click-wheel
 ## 1. Tech Stack
 | Layer | Technologies |
 | --- | --- |
-| **Build & Tooling** | Kotlin 2.5.0, Gradle 9.6.0, Android Gradle Plugin 9.5.3, Version Catalog (`libs.versions.toml`), Java 17 source/target compatibility |
+| **Build & Tooling** | Kotlin 2.5.0, Gradle 9.6.0 on JDK 25, Android Gradle Plugin 9.5.3, version catalog, Java 17 source and target compatibility |
 | **Platform** | Minimum API 26 (Android 8.0), Compile & Target API 37 |
 | **UI & Layout** | Jetpack Compose BOM 2026.08.00, Material 3, Coil 3.4.0 |
 | **Playback** | Jetpack Media3 1.11.0, ExoPlayer, MediaSessionService |
@@ -62,5 +62,8 @@ graph TD
     Container --> Auth[YtAuthManager]
     Container --> LocalStore[LocalLibraryStore]
     Repo --> InnerTube[InnerTubeClient & YouTubeAudioExtractor]
-    Controller --> MediaService[PodPlayMediaService (Media3 ExoPlayer)]
+    Controller -->|select and control| MediaService[PodPlayMediaService and ExoPlayer playlist]
+    MediaService -->|queue and playback state| Controller
+    MediaService -->|resolve stream at load| Repo
+    MediaService -->|record actual playback| LocalStore
 ```

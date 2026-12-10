@@ -24,7 +24,7 @@ class DefaultAppContainer(private val application: Application) : AppContainer {
     override val innerTubeClient: InnerTubeClient by lazy { InnerTubeClient(authManager) }
     override val repository: YtMusicRepository by lazy { YtMusicRepository(innerTubeClient, localStore) }
     override val playbackController: PlaybackController by lazy {
-        PlaybackController(application, repository, localStore)
+        PlaybackController(application, repository)
     }
 }
 

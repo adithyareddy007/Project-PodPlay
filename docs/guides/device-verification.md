@@ -8,9 +8,8 @@ This protocol provides step-by-step instructions for verifying PodPlay features 
 
 ## Prerequisites
 1. Android physical device (API 26+) with USB debugging enabled.
-2. Build and install debug APK:
+2. Build and install the debug APK using JDK 25.
    ```powershell
-   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
    .\gradlew.bat :app:assembleDebug
    ```
 
@@ -30,7 +29,7 @@ This protocol provides step-by-step instructions for verifying PodPlay features 
 - **Expected Result**:
   - Track opens in Now Playing. Audio starts playing within 1-2 seconds.
   - Media notification appears with track metadata and playback controls.
-  - Pressing Home button allows background playback while browsing other screens.
+  - Leaving the app with Android Home keeps playback running. Notification, lock-screen, and supported Bluetooth transport controls follow the same queue as the wheel.
 
 ### Test 3: Rotary Seeking & Now Playing Controls
 - **Action**: On Now Playing, rotate the wheel clockwise to seek forward.
@@ -40,6 +39,14 @@ This protocol provides step-by-step instructions for verifying PodPlay features 
 - **Action**: Open Settings, switch catalog source from YouTube Music to Audius, and search for a track.
 - **Expected Result**: Search results refresh with Audius tracks and play successfully without crashing.
 
-### Test 5: Sign-Out Session Cleanup
-- **Action**: Log into YouTube Music via WebView screen. Then trigger `signOut()`.
-- **Expected Result**: User session is fully cleared; reopening login does not auto-sign-in without credentials.
+### Test 5. Account and session cleanup
+
+Try YouTube Music sign-in. If Google accepts it, sign out and reopen sign-in to check that the previous session is cleared. If Google blocks the embedded browser, record the result and verify that guest playback still works on both catalogs. Keep account information and cookies out of the test evidence.
+
+### Test 6. Queue and playback history
+
+Select a middle item in a multi-item queue. Check next, previous, shuffle, and repeat through the wheel and Android transport controls. Check that a track paused during loading appears in Recently Played only after it starts. An unavailable stream should show a retry message and leave other entries available.
+
+### Test 7. APK install and upgrade
+
+Verify the release APK signature and checksum. Clean-install a signed candidate, add a liked track and play a song, then install a higher-version APK signed with the same key over it. Check that likes and history remain available. Record the device, Android API, commit, APK versions, and result for each test.

@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
+import android.webkit.CookieManager
 import com.podplay.app.data.model.AuthState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,15 +27,13 @@ class YtAuthManager(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val _authState = MutableStateFlow(loadStoredAuthState())
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
+    private val _clearingWebCookies = MutableStateFlow(false)
+    val clearingWebCookies: StateFlow<Boolean> = _clearingWebCookies.asStateFlow()
 
-    fun saveSessionCookies(rawCookieHeader: String, accountHint: String? = null) {
-        val sapisid = extractCookieValue(rawCookieHeader, "SAPISID")
-            ?: extractCookieValue(rawCookieHeader, "__Secure-3PAPISID")
-            ?: ""
-
-        if (sapisid.isBlank()) return
-
-        val encryptedCookie = encryptString(rawCookieHeader)
+    fun saveSessionCookies(rawCookieHeader: String, accountHint: String? = null): Boolean {
+        if (_clearingWebCookies.value) return false
+        val sapisid = sessionCookie(rawCookieHeader) ?: return false
+        val encryptedCookie = runCatching { encryptString(rawCookieHeader) }.getOrNull() ?: return false
         prefs.edit()
             .putString(KEY_COOKIE_ENC, encryptedCookie)
             .putString(KEY_ACCOUNT_HINT, accountHint ?: "YouTube Music Account")
@@ -45,17 +45,31 @@ class YtAuthManager(context: Context) {
             cookieHeader = rawCookieHeader,
             sapisid = sapisid
         )
+        return true
     }
 
     fun signOut() {
+        if (_clearingWebCookies.value) return
+        _clearingWebCookies.value = true
         prefs.edit()
             .remove(KEY_COOKIE_ENC)
             .remove(KEY_ACCOUNT_HINT)
             .apply()
         _authState.value = AuthState()
-        runCatching {
-            android.webkit.CookieManager.getInstance().removeAllCookies(null)
-            android.webkit.CookieManager.getInstance().flush()
+        try {
+            val cookies = CookieManager.getInstance()
+            cookies.removeAllCookies {
+                try {
+                    cookies.flush()
+                } catch (_: RuntimeException) {
+                    Log.w("YtAuthManager", "WebView cookie removal could not be flushed")
+                } finally {
+                    _clearingWebCookies.value = false
+                }
+            }
+        } catch (_: RuntimeException) {
+            Log.w("YtAuthManager", "WebView cookie removal could not start")
+            _clearingWebCookies.value = false
         }
     }
 
@@ -74,10 +88,7 @@ class YtAuthManager(context: Context) {
     private fun loadStoredAuthState(): AuthState {
         val encrypted = prefs.getString(KEY_COOKIE_ENC, null) ?: return AuthState()
         val cookieHeader = decryptString(encrypted).orEmpty()
-        val sapisid = extractCookieValue(cookieHeader, "SAPISID")
-            ?: extractCookieValue(cookieHeader, "__Secure-3PAPISID")
-            ?: ""
-        if (cookieHeader.isBlank() || sapisid.isBlank()) return AuthState()
+        val sapisid = sessionCookie(cookieHeader) ?: return AuthState()
 
         return AuthState(
             isSignedIn = true,
@@ -85,14 +96,6 @@ class YtAuthManager(context: Context) {
             cookieHeader = cookieHeader,
             sapisid = sapisid
         )
-    }
-
-    private fun extractCookieValue(cookieHeader: String, name: String): String? {
-        return cookieHeader.split(";")
-            .map { it.trim() }
-            .firstOrNull { it.startsWith("$name=") }
-            ?.substringAfter("$name=")
-            ?.takeIf { it.isNotBlank() }
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -145,5 +148,14 @@ class YtAuthManager(context: Context) {
         private const val PREFS_NAME = "podplay_auth_prefs"
         private const val KEY_COOKIE_ENC = "yt_cookies_enc"
         private const val KEY_ACCOUNT_HINT = "yt_account_hint"
+
+        internal fun sessionCookie(cookieHeader: String): String? {
+            val cookies = cookieHeader.split(';').map { it.trim() }
+            return listOf("SAPISID", "__Secure-3PAPISID").firstNotNullOfOrNull { name ->
+                cookies.firstOrNull { it.startsWith("$name=") }
+                    ?.substringAfter('=')
+                    ?.takeIf(String::isNotBlank)
+            }
+        }
     }
 }

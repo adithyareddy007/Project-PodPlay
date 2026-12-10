@@ -98,6 +98,7 @@ fun WheelPlayer(app: AppContainer, session: BrowserSession) {
     val liked by app.localStore.likedTracks.collectAsStateWithLifecycle()
     val recent by app.localStore.recentTracks.collectAsStateWithLifecycle()
     val account by app.authManager.authState.collectAsStateWithLifecycle()
+    val clearingWebCookies by app.authManager.clearingWebCookies.collectAsStateWithLifecycle()
     val prefs = remember(context) { context.getSharedPreferences("browser", 0) }
     var useAudius by remember { mutableStateOf(prefs.getBoolean("use_audius", false)) }
     val source = if (useAudius) "Audius" else "YouTube Music"
@@ -191,10 +192,10 @@ fun WheelPlayer(app: AppContainer, session: BrowserSession) {
                 open(BrowserPage(Panel.TRACKS, name, tracks = items))
             })
         }
-        fun songs(items: List<Track>) {
-            items.forEach { song ->
+        fun songs(items: List<Track>, onSelectTrack: (Int, Track) -> Unit = { _, song -> play(song, items) }) {
+            items.forEachIndexed { index, song ->
                 add(Entry(song.title, song.artist, song.artworkUrl, song.durationMs,
-                    track = true, album = song.album) { play(song, items) })
+                    track = true, album = song.album) { onSelectTrack(index, song) })
             }
         }
         when (page.panel) {
@@ -229,7 +230,10 @@ fun WheelPlayer(app: AppContainer, session: BrowserSession) {
                 }
                 songs((localMatches + page.tracks).distinctBy { it.id })
             }
-            Panel.QUEUE -> songs(state.queue)
+            Panel.QUEUE -> songs(state.queue) { index, _ ->
+                player.playFromQueue(index)
+                back()
+            }
             Panel.SETTINGS -> {
                 add(Entry("Music source", source) {
                     useAudius = !useAudius
@@ -237,8 +241,17 @@ fun WheelPlayer(app: AppContainer, session: BrowserSession) {
                 })
                 add(Entry("Shuffle", if (state.isShuffleEnabled) "On" else "Off") { player.toggleShuffle() })
                 add(Entry("Repeat", state.repeatMode.name.lowercase().replaceFirstChar { it.uppercase() }) { player.cycleRepeatMode() })
-                add(Entry(if (account.isSignedIn) "Sign out of YouTube Music" else "Connect YouTube Music") {
-                    if (account.isSignedIn) app.authManager.signOut() else open(BrowserPage(Panel.ACCOUNT))
+                val accountAction = when {
+                    clearingWebCookies -> "Signing out of YouTube Music…"
+                    account.isSignedIn -> "Sign out of YouTube Music"
+                    else -> "Connect YouTube Music"
+                }
+                add(Entry(accountAction) {
+                    when {
+                        clearingWebCookies -> Unit
+                        account.isSignedIn -> app.authManager.signOut()
+                        else -> open(BrowserPage(Panel.ACCOUNT))
+                    }
                 })
             }
             else -> Unit
@@ -267,7 +280,14 @@ fun WheelPlayer(app: AppContainer, session: BrowserSession) {
     }
     if (page.panel == Panel.ACCOUNT) {
         Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-            LoginWebViewScreen(onCookiesCaptured = { app.authManager.saveSessionCookies(it); back() }, onCancel = ::back)
+            LoginWebViewScreen(
+                onCookiesCaptured = { cookies ->
+                    val saved = app.authManager.saveSessionCookies(cookies)
+                    if (saved) back()
+                    saved
+                },
+                onCancel = ::back
+            )
         }
         return
     }
