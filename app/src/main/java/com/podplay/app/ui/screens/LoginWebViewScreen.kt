@@ -1,8 +1,10 @@
 package com.podplay.app.ui.screens
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.net.Uri
 import android.webkit.CookieManager
-import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.clickable
@@ -30,27 +32,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.podplay.app.data.auth.YtAuthManager
 import com.podplay.app.ui.theme.GlassCircleButton
 import com.podplay.app.ui.theme.PodPlayColors
 import com.podplay.app.ui.theme.frostedGlass
 
 private const val YT_MUSIC_LOGIN_URL =
     "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
+private const val YT_MUSIC_HOST = "music.youtube.com"
+private val loginHosts = setOf("accounts.google.com", "consent.google.com", "consent.youtube.com", YT_MUSIC_HOST)
+
+private fun Uri.isLoginOrigin(): Boolean =
+    scheme == "https" && host in loginHosts && (port == -1 || port == 443) && userInfo == null
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LoginWebViewScreen(
-    onCookiesCaptured: (String) -> Unit,
+    onCookiesCaptured: (String) -> Boolean,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var statusText by remember { mutableStateOf("Sign in to your Google / YouTube Music account") }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var captured by remember { mutableStateOf(false) }
 
     fun tryExtractCookies() {
-        val cookies = CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()
-        if (cookies.contains("SAPISID=") || cookies.contains("__Secure-3PAPISID=")) {
-            onCookiesCaptured(cookies)
+        if (captured) return
+        val cookies = CookieManager.getInstance().getCookie(YtAuthManager.YT_MUSIC_ORIGIN).orEmpty()
+        if (YtAuthManager.sessionCookie(cookies) != null) {
+            captured = onCookiesCaptured(cookies)
+            if (!captured) statusText = "Could not store the YouTube Music session"
         } else {
             statusText = "Waiting for YouTube Music session cookie…"
         }
@@ -111,21 +121,37 @@ fun LoginWebViewScreen(
                 factory = { context ->
                     CookieManager.getInstance().setAcceptCookie(true)
                     WebView(context).apply {
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        webChromeClient = WebChromeClient()
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
                         webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                if (request.url.isLoginOrigin()) return false
+                                if (request.isForMainFrame) statusText = "This page is outside the sign-in flow"
+                                return true
+                            }
+
+                            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                                if (!Uri.parse(url).isLoginOrigin()) view.stopLoading()
+                            }
+
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
-                                if (url != null && url.contains("music.youtube.com")) {
+                                val page = url?.let(Uri::parse)
+                                if (page?.isLoginOrigin() == true && page.host == YT_MUSIC_HOST) {
                                     tryExtractCookies()
                                 }
                             }
                         }
                         loadUrl(YT_MUSIC_LOGIN_URL)
-                        webViewRef = this
                     }
+                },
+                onRelease = { webView ->
+                    webView.stopLoading()
+                    webView.webViewClient = WebViewClient()
+                    webView.destroy()
                 }
             )
         }

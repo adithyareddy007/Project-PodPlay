@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val releaseKeystore = providers.environmentVariable("PODPLAY_KEYSTORE_FILE")
+
 android {
     namespace = "com.podplay.app"
     compileSdk = 37
@@ -12,12 +14,22 @@ android {
         applicationId = "com.podplay.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("podplayVersionCode").map(String::toInt).orElse(1).get()
+        versionName = providers.gradleProperty("podplayVersionName").orElse("0.1.0-alpha").get()
+    }
+
+    if (releaseKeystore.isPresent) {
+        signingConfigs.create("distribution") {
+            storeFile = file(releaseKeystore.get())
+            storePassword = providers.environmentVariable("PODPLAY_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("PODPLAY_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("PODPLAY_KEY_PASSWORD").get()
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("distribution")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -34,6 +46,8 @@ android {
     buildFeatures {
         compose = true
     }
+
+    packaging.resources.excludes += "META-INF/services/javax.script.ScriptEngineFactory"
 }
 
 dependencies {
@@ -41,7 +55,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.navigation.compose)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -59,8 +72,11 @@ dependencies {
     implementation(libs.coil.network.okhttp)
 
     implementation(libs.okhttp)
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
+    implementation(libs.newpipe.extractor)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.json)
 }

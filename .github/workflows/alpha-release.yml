@@ -1,0 +1,81 @@
+name: PodPlay Alpha Release
+
+on:
+  push:
+    tags:
+      - 'v*-alpha*'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/android-checks.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-26.04
+    environment: alpha-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify alpha tag and source branch
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha(\.[0-9]+)?$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+
+      - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Ensure Android platform is available
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0'
+          fi
+
+      - name: Build and sign alpha APK
+        env:
+          PODPLAY_KEYSTORE_BASE64: ${{ secrets.PODPLAY_KEYSTORE_BASE64 }}
+          PODPLAY_KEYSTORE_PASSWORD: ${{ secrets.PODPLAY_KEYSTORE_PASSWORD }}
+          PODPLAY_KEY_ALIAS: ${{ secrets.PODPLAY_KEY_ALIAS }}
+          PODPLAY_KEY_PASSWORD: ${{ secrets.PODPLAY_KEY_PASSWORD }}
+        run: |
+          set -eu
+          : "${PODPLAY_KEYSTORE_BASE64:?Missing alpha signing keystore}"
+          : "${PODPLAY_KEYSTORE_PASSWORD:?Missing alpha signing store password}"
+          : "${PODPLAY_KEY_ALIAS:?Missing alpha signing key alias}"
+          : "${PODPLAY_KEY_PASSWORD:?Missing alpha signing key password}"
+          umask 077
+          export PODPLAY_KEYSTORE_FILE="$RUNNER_TEMP/podplay-alpha.jks"
+          trap 'rm -f "$PODPLAY_KEYSTORE_FILE"' EXIT
+          printf '%s' "$PODPLAY_KEYSTORE_BASE64" | base64 --decode > "$PODPLAY_KEYSTORE_FILE"
+          unset PODPLAY_KEYSTORE_BASE64
+          bash ./gradlew :app:assembleRelease \
+            "-PpodplayVersionName=${GITHUB_REF_NAME#v}" "-PpodplayVersionCode=$GITHUB_RUN_NUMBER"
+
+      - name: Verify signature and generate checksum
+        shell: bash
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          apk="PodPlay-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          "$apksigner" verify --print-certs "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+
+      - name: Publish alpha prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="PodPlay-$GITHUB_REF_NAME.apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
+            --verify-tag --prerelease --generate-notes
