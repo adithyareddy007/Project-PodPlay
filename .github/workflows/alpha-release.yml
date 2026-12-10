@@ -14,7 +14,7 @@ jobs:
 
   publish:
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     environment: alpha-release
     permissions:
       contents: write
@@ -36,8 +36,11 @@ jobs:
           java-version: '25'
           cache: gradle
 
-      - name: Install Android platform
-        run: sdkmanager 'platforms;android-37.0'
+      - name: Ensure Android platform is available
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0'
+          fi
 
       - name: Build and sign alpha APK
         env:
