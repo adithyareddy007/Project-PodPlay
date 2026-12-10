@@ -22,6 +22,43 @@ class LocalLibraryStore(context: Context) {
     private val _recentTracks = MutableStateFlow(readList(KEY_RECENT))
     val recentTracks: StateFlow<List<Track>> = _recentTracks.asStateFlow()
 
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val db = androidx.room.Room.databaseBuilder(context.applicationContext,
+        HistoryDatabase::class.java, "history.db").build()
+
+    init {
+        worker.execute {
+            val dao = db.history()
+            val old = _recentTracks.value
+            if (old.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                db.runInTransaction {
+                    old.forEachIndexed { i, track ->
+                        if (dao.count(track.id) == 0L) dao.record(track.row(now - i))
+                    }
+                }
+                prefs.edit().remove(KEY_RECENT).apply()
+            }
+            reload()
+        }
+    }
+
+    private fun Track.row(time: Long) = HistoryDatabase.RecentTrack().also {
+        it.trackId = id
+        it.title = title
+        it.artist = artist
+        it.album = album
+        it.artUrl = artworkUrl
+        it.durationMs = durationMs
+        it.lastPlayedAt = time
+    }
+
+    private fun reload() {
+        _recentTracks.value = db.history().recent().map {
+            Track(it.trackId, it.title, it.artist, it.album, it.artUrl, it.durationMs)
+        }
+    }
+
     fun isLiked(trackId: String): Boolean = _likedTracks.value.any { it.id == trackId }
 
     fun toggleLike(track: Track): Boolean {
@@ -40,12 +77,11 @@ class LocalLibraryStore(context: Context) {
     }
 
     fun recordPlay(track: Track) {
-        val updated = buildList {
-            add(track)
-            addAll(_recentTracks.value.filterNot { it.id == track.id }.take(MAX_RECENT - 1))
+        val row = track.row(System.currentTimeMillis())
+        worker.execute {
+            db.history().record(row)
+            reload()
         }
-        _recentTracks.value = updated
-        writeList(KEY_RECENT, updated)
     }
 
     private fun readList(key: String): List<Track> {
@@ -61,6 +97,6 @@ class LocalLibraryStore(context: Context) {
         private const val PREFS_NAME = "podplay_local_library"
         private const val KEY_LIKED = "liked_tracks_json"
         private const val KEY_RECENT = "recent_tracks_json"
-        private const val MAX_RECENT = 50
+
     }
 }

@@ -16,7 +16,8 @@ import com.podplay.app.data.providerResult
 class YtMusicRepository(
     val innerTube: InnerTubeClient,
     val localStore: LocalLibraryStore
-) {
+) : MusicRepository {
+    override suspend fun getHomeFeed() = innerTube.homeCarousels()
     val audius = AudiusCatalog(innerTube.okHttpClient)
     private val extractor by lazy { YouTubeAudioExtractor(innerTube.okHttpClient) }
 

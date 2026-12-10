@@ -20,7 +20,7 @@ internal data class Results(
 
 class BrowserSession : ViewModel() {
     val wheel = WheelController()
-    val selection = MutableStateFlow(0)
+
     private val results = MutableStateFlow(Results())
     internal val search = results.asStateFlow()
     private var request: Job? = null

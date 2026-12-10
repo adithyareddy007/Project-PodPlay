@@ -53,6 +53,11 @@ class InnerTubeClient(
     @Volatile
     var poTokenProvider: (() -> String?)? = null
 
+    internal suspend fun homeCarousels(): List<FeedShelf> {
+        val payload = buildWebRemixBody { put("browseId", "FEmusic_home") }
+        return parseFeed(postInnerTube("browse", payload, guest = true))
+    }
+
     suspend fun fetchHomeFeed(): HomeFeed = withContext(Dispatchers.IO) {
         val signedIn = authManager.authState.value.isSignedIn
         val browseId = if (signedIn) "FEmusic_home" else "FEmusic_explore"
@@ -124,7 +129,7 @@ class InnerTubeClient(
             ),
             PlayerClientSpec(
                 clientName = "WEB_REMIX",
-                clientVersion = "1.20260101.01.00",
+                clientVersion = WEB_VERSION,
                 userAgent = WEB_USER_AGENT,
                 clientId = "67"
             )
@@ -208,8 +213,9 @@ class InnerTubeClient(
         endpoint: String,
         body: JsonObject,
         clientNameId: String = "67",
-        clientVersion: String = "1.20260101.01.00",
-        userAgent: String = WEB_USER_AGENT
+        clientVersion: String = WEB_VERSION,
+        userAgent: String = WEB_USER_AGENT,
+        guest: Boolean = false
     ): JsonObject {
         val url = "https://music.youtube.com/youtubei/v1/$endpoint?prettyPrint=false"
         val requestBuilder = Request.Builder()
@@ -223,7 +229,7 @@ class InnerTubeClient(
             .header("X-YouTube-Client-Version", clientVersion)
 
         val auth = authManager.authState.value
-        if (auth.isSignedIn && auth.cookieHeader.isNotBlank()) {
+        if (!guest && auth.isSignedIn && auth.cookieHeader.isNotBlank()) {
             requestBuilder.header("Cookie", auth.cookieHeader)
             authManager.buildAuthorizationHeader()?.let { sapAuth ->
                 requestBuilder.header("Authorization", sapAuth)
@@ -243,8 +249,8 @@ class InnerTubeClient(
         return buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
-                    put("clientName", "WEB_REMIX")
-                    put("clientVersion", "1.20260101.01.00")
+                    put("clientName", WEB_NAME)
+                    put("clientVersion", WEB_VERSION)
                     put("hl", "en")
                     put("gl", "US")
                 }
@@ -442,6 +448,8 @@ class InnerTubeClient(
     )
 
     companion object {
+        private const val WEB_VERSION = "1.20260101.01.00"
+        private const val WEB_NAME = "WEB_REMIX"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private const val WEB_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

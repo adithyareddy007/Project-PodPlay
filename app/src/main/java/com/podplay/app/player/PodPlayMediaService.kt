@@ -28,6 +28,8 @@ import java.io.InterruptedIOException
 @UnstableApi
 class PodPlayMediaService : MediaSessionService() {
 
+    private val timer = android.os.Handler(android.os.Looper.getMainLooper())
+    private var casting: CastPlayback? = null
     private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
@@ -53,7 +55,7 @@ class PodPlayMediaService : MediaSessionService() {
             spec.withUri(android.net.Uri.parse(url.toString()))
         }
 
-        val player = ExoPlayer.Builder(this)
+        var player: Player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -65,17 +67,36 @@ class PodPlayMediaService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setMaxSeekToPreviousPositionMs(3500L)
             .build()
-        val history = PlaybackHistory()
-        player.addListener(object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) {
-                val item = player.currentMediaItem ?: return
-                val newAttempt = events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) ||
-                    player.playbackState == Player.STATE_ENDED
-                if (history.shouldRecord(newAttempt, player.isPlaying)) {
-                    app.localStore.recordPlay(item.toTrack())
-                }
+        var history = PlaybackHistory()
+        var previous: com.podplay.app.data.model.Track? = null
+        var duration = 0L
+        fun sample(changed: Boolean = false) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (history.sample(now, player.isPlaying, duration)) previous?.let(app.localStore::recordPlay)
+            if (changed) {
+                history = PlaybackHistory()
+                previous = player.currentMediaItem?.toTrack()
+                history.sample(now, player.isPlaying, player.duration)
             }
-        })
+            duration = player.duration.takeIf { it > 0 } ?: previous?.durationMs ?: 0
+        }
+        val tick = object : Runnable {
+            override fun run() {
+                sample()
+                if (player.isPlaying) timer.postDelayed(this, 250)
+            }
+        }
+        var ended = false
+        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                sample(events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) ||
+                    (ended && player.playbackState != Player.STATE_ENDED))
+                ended = player.playbackState == Player.STATE_ENDED
+                timer.removeCallbacks(tick)
+                if (player.isPlaying) timer.postDelayed(tick, 250)
+            }
+        }
+        player.addListener(listener)
 
         val launchIntent = PendingIntent.getActivity(
             this,
@@ -91,6 +112,18 @@ class PodPlayMediaService : MediaSessionService() {
             })
             .setSessionActivity(launchIntent)
             .build()
+        val session = requireNotNull(mediaSession)
+        casting = runCatching {
+            CastPlayback(app, session) { target ->
+                player.removeListener(listener)
+                player = target
+                session.setPlayer(target)
+                player.addListener(listener)
+                sample(previous?.id != target.currentMediaItem?.mediaId)
+                timer.removeCallbacks(tick)
+                if (player.isPlaying) timer.postDelayed(tick, 250)
+            }.also { it.start() }
+        }.getOrNull()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -123,9 +156,11 @@ class PodPlayMediaService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        timer.removeCallbacksAndMessages(null)
         mediaSession?.run {
-            player.release()
+            val current = player
             release()
+            casting?.release() ?: current.release()
         }
         mediaSession = null
         super.onDestroy()

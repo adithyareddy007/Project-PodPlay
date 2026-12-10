@@ -51,12 +51,15 @@ internal fun SearchPage(app: AppContainer, session: BrowserSession, back: () -> 
         val track = tracks.getOrNull(index) ?: return
         focus.clearFocus()
         session.select(index)
-        app.playbackController.playTrack(track, tracks)
+        app.playbackController.playTrack(track)
         playing()
     }
     session.wheel.HandleWheel {
         when (it) {
             is WheelEvent.Rotate -> session.move(it.steps)
+            WheelEvent.CenterLong -> session.search.value.run {
+                tracks.getOrNull(index)?.let { session.wheel.songActions(app.playbackController, it) }
+            }
             WheelEvent.Center -> {
                 val current = session.search.value
                 when {
@@ -106,7 +109,7 @@ private fun SearchScreen(
                 state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                 }
-                state.tracks.isNotEmpty() -> ResultList(state, play)
+                state.tracks.isNotEmpty() -> ResultList(state, play = play)
                 state.submitted && !state.failed -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                     Text("NO RESULTS", color = PodPlayColors.TextSecondary, fontSize = 12.sp, letterSpacing = 2.sp)
                 }
@@ -116,7 +119,9 @@ private fun SearchScreen(
 }
 
 @Composable
-private fun ResultList(state: Results, play: (Int) -> Unit) {
+internal fun ResultList(state: Results, current: Int = -1, album: Boolean = true,
+    headers: Map<Int, String> = emptyMap(), artists: Set<Int> = emptySet(), play: (Int) -> Unit) {
+    val k = scale()
     val list = rememberLazyListState()
     LaunchedEffect(state.index, state.tracks) {
         val layout = list.layoutInfo
@@ -128,24 +133,28 @@ private fun ResultList(state: Results, play: (Int) -> Unit) {
                 list.scrollBy((item.offset + item.size - layout.viewportEndOffset).toFloat())
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        itemsIndexed(state.tracks, key = { _, track -> track.id }) { index, track ->
-            val active = index == state.index
-            val ink = if (active) Color.Black else Color.White
-            val muted = if (active) Color(0xFF404044) else PodPlayColors.TextSecondary
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                .background(if (active) Color.White else Color.Transparent)
-                .semantics { selected = active }.clickable { play(index) }.padding(7.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                TrackArtwork(track.artworkUrl, Modifier.size(48.dp), 6.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(track.title, color = ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, color = muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy((3 * k).dp)) {
+        itemsIndexed(state.tracks, key = { i, track -> "$i-${track.id}" }) { index, track ->
+            Column {
+                headers[index]?.let { Text(it.uppercase(), Modifier.padding(top = (10 * k).dp), fontSize = (11 * k).sp, letterSpacing = (1 * k).sp) }
+                val active = index == state.index
+                val ink = if (active) Color.Black else Color.White
+                val muted = if (active) Color(0xFF404044) else PodPlayColors.TextSecondary
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape((10 * k).dp))
+                    .background(if (active) Color.White else Color.Transparent)
+                    .semantics { selected = active }.clickable { play(index) }.padding((7 * k).dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((9 * k).dp)) {
+                    if (index == current) Icon(Icons.Rounded.PlayArrow, "Playing", Modifier.size((10 * k).dp), ink)
+                    TrackArtwork(track.artworkUrl, Modifier.size((48 * k).dp), if (index in artists) (100 * k).dp else (6 * k).dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = ink, fontWeight = FontWeight.SemiBold, fontSize = (15 * k).sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = muted, fontSize = (13 * k).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (album && track.album.isNotBlank()) Text(track.album.uppercase(), Modifier.weight(.48f), color = muted,
+                        fontSize = (11 * k).sp, letterSpacing = .7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (track.durationMs >= 0) Text(if (track.durationMs > 0) clockTime(track.durationMs) else "--:--", color = muted, fontSize = (12 * k).sp)
                 }
-                if (track.album.isNotBlank()) Text(track.album.uppercase(), Modifier.weight(.48f), color = muted,
-                    fontSize = 11.sp, letterSpacing = .7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (track.durationMs > 0) clockTime(track.durationMs) else "--:--", color = muted, fontSize = 12.sp)
             }
         }
     }

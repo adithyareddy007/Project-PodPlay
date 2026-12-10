@@ -23,33 +23,51 @@ import com.podplay.app.ui.theme.frostedGlass
 import com.podplay.app.ui.theme.PodPlayColors
 import com.podplay.app.ui.theme.PodPlayTheme
 
-internal val menu = listOf("SEARCH", "PLAYLISTS", "ARTISTS", "ALBUMS", "SONGS", "SETTINGS", "NOW PLAYING")
+internal data class MenuRow(val label: String, val action: () -> Unit)
 
 @Composable
-internal fun HomeScreen(selected: Int, artwork: String?, open: (Int) -> Unit) {
+internal fun scale() = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 411f
+
+@Composable
+internal fun MenuList(rows: List<MenuRow>, wheel: WheelController, artwork: String? = null) {
+    val k = scale()
+    var cursor by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val scroll = rememberScrollState()
+    val pitch = with(androidx.compose.ui.platform.LocalDensity.current) { (38 * k).dp.roundToPx() }
+    LaunchedEffect(cursor) {
+        val top = cursor * pitch
+        if (top < scroll.value) scroll.scrollTo(top)
+        else if (top + pitch > scroll.value + scroll.viewportSize)
+            scroll.scrollTo(top + pitch - scroll.viewportSize)
+    }
+    wheel.HandleWheel {
+        when (it) {
+            is WheelEvent.Rotate -> cursor = (cursor + it.steps).coerceIn(rows.indices)
+            WheelEvent.Center -> rows[cursor].action()
+            else -> Unit
+        }
+    }
     Box(Modifier.fillMaxSize()) {
-        if (artwork != null) AsyncImage(artwork, null,
-            Modifier.fillMaxSize().alpha(.3f).blur(24.dp), contentScale = ContentScale.Crop)
-        Column(Modifier.fillMaxSize().padding(bottom = 14.dp)) {
-            DisplayBar(APP_NAME)
-            menu.forEachIndexed { index, label ->
-                val active = selected == index
-                Row(Modifier.fillMaxWidth().weight(1f).clickable { open(index) }.padding(horizontal = 22.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.size(7.dp).background(if (active) Color.White else Color.Transparent, CircleShape))
-                    Text(label, Modifier.padding(start = 15.dp),
-                        if (active) Color.White else PodPlayColors.TextSecondary,
-                        fontSize = 15.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+        if (artwork != null) AsyncImage(artwork, null, Modifier.fillMaxSize().alpha(.3f).blur(24.dp), contentScale = ContentScale.Crop)
+        Column(Modifier.padding(top = (16*k).dp).verticalScroll(scroll)) {
+            rows.forEachIndexed { i, row ->
+                val active = i == cursor
+                Row(Modifier.fillMaxWidth().height((38*k).dp).clickable { cursor = i; row.action() }
+                    .padding(start = (22*k).dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.size((8*k).dp).background(if (active) Color.White else Color.Transparent, CircleShape))
+                    Text(row.label, Modifier.padding(start = (15*k).dp), if (active) Color.White else PodPlayColors.TextSecondary,
+                        fontSize = (17*k).sp, letterSpacing = (2*k).sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
     }
 }
 
-@Preview(widthDp = 412, heightDp = 892)
+@Preview(widthDp = 411, heightDp = 892)
 @Composable
 private fun HomePreview() {
-    PodPlayTheme { DeviceShell(remember { WheelController() }) { HomeScreen(0, null) {} } }
+    val wheel = remember { WheelController() }
+    PodPlayTheme { DeviceShell(wheel) { MenuList(homeLabels.map { MenuRow(it) {} }, wheel) } }
 }
 
 @Composable

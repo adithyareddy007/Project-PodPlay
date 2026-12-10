@@ -15,3 +15,5 @@
 
 - [x] Build the portrait Home, Search and Now Playing screens with one shared wheel.
 - [ ] Check haptics, artwork, media volume and five-second seeking on a physical phone.
+- [x] Add Library, Queue, Room history, cached YouTube Music shelves and output selection.
+- [ ] Verify USB and Bluetooth route changes, Cast transfer in both directions and receiver failure recovery with physical hardware.

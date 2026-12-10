@@ -19,7 +19,7 @@ Requires Android 8.0 or newer. Open the downloaded APK on your phone to install 
 
 The portrait player opens on Home. Tap Search or select it with the wheel, enter a query, and submit it with the keyboard. Tap a result or press the center button to start playback. On Now Playing, turn the wheel for volume or press the center button to switch to five-second seeking. HOME returns to the menu.
 
-Playlists, Artists, Albums, Songs and Settings show “Coming soon”. Search uses the saved catalog or defaults to YouTube Music.
+Open Library for Queue and Recently Played. Hold the center button on Now Playing to open Queue, or hold it on a song for actions. Feed refreshes YouTube Music shelves after 15 minutes. Tap the device name to choose an output. Settings and the four browsing categories in Library are placeholders.
 
 ## Features in v0.1.0-alpha
 

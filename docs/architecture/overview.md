@@ -54,7 +54,7 @@ graph LR
     Page -->|Volume| Audio[AudioManager]
 ```
 
-Each 25 degrees advances one step. Home shows all seven entries. Search keeps the highlighted song visible and sends the result list to Media3 as a queue. Now Playing uses five-second steps in seek mode.
+Each 25 degrees advances one step. Home and Library share MenuList. Search replaces the queue with one song. Feed queues the selected shelf. Queue reads the Media3 timeline. A 450 ms center hold opens Queue or song actions. Output uses MediaRouter and the system route picker.
 
 ## 5. Data & DI Architecture
 
@@ -70,5 +70,7 @@ graph TD
     Controller -->|select and control| MediaService[PodPlayMediaService and ExoPlayer playlist]
     MediaService -->|queue and playback state| Controller
     MediaService -->|resolve stream at load| Repo
-    MediaService -->|record actual playback| LocalStore
+    MediaService -->|qualified plays| LocalStore
+    LocalStore --> History[Room HistoryDatabase]
+    MediaService --> Cast[CastPlayback and CastPlayer]
 ```

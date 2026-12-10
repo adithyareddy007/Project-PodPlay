@@ -26,3 +26,11 @@ The service accepts the app and trusted system controllers. Only the app can sup
 **Accepted · 2026-12-10**
 
 Page transitions and playback updates should leave the controls stationary. A wheel per route would duplicate gesture state and event handlers. DeviceShell owns the deck and BrowserSession retains one event stream. WheelPlayer handles transport and Home globally. Only the resumed destination handles rotation and selection, so outgoing destinations cannot also consume a step. Search hides the deck during keyboard input.
+
+## ADR 0004. Record listening time in the service and switch the session player
+
+**Accepted · 2026-12-10**
+
+The UI can close while audio continues. The service measures elapsed playing time across pauses and buffering. At half the duration or 30 seconds, whichever comes first, Room increments the track count and trims history to 100 entries in a transaction. Legacy rows retain their relative order and start with one play.
+
+The same MediaSession exposes the local ExoPlayer or remote CastPlayer. The receiver needs HTTPS URLs, so Cast resolves the playlist before transfer. Long queues and expiring provider URLs can cause failures. The local player remains available for fallback.

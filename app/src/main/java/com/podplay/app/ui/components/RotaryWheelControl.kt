@@ -23,6 +23,7 @@ import kotlin.math.*
 
 sealed class WheelEvent {
     data class Rotate(val steps: Int) : WheelEvent()
+    data object CenterLong : WheelEvent()
     data object Center : WheelEvent()
     data object Home : WheelEvent()
     data object Prev : WheelEvent()
@@ -34,7 +35,25 @@ sealed class WheelEvent {
 class WheelController(val clickSound: (() -> Unit)? = null) {
     private val stream = MutableSharedFlow<WheelEvent>(extraBufferCapacity = 64)
     val events = stream.asSharedFlow()
-    fun send(event: WheelEvent) { stream.tryEmit(event) }
+    internal var actions by mutableStateOf(emptyList<com.podplay.app.ui.screens.MenuRow>())
+    internal var highlight by mutableIntStateOf(0)
+    internal fun dismiss() {
+        actions = emptyList()
+        highlight = 0
+    }
+    fun send(event: WheelEvent) {
+        if (actions.isEmpty()) stream.tryEmit(event)
+        else when (event) {
+            WheelEvent.Home -> dismiss()
+            is WheelEvent.Rotate -> highlight = (highlight + event.steps).coerceIn(actions.indices)
+            WheelEvent.Center -> {
+                val action = actions[highlight]
+                dismiss()
+                action.action()
+            }
+            else -> Unit
+        }
+    }
 }
 
 internal class RingMotion(private var last: Double) {
@@ -110,9 +129,20 @@ fun RotaryWheelControl(diameter: Dp, wheel: WheelController) {
             Icon(Icons.Rounded.PlayArrow, null, Modifier.size(22.dp), ink)
             Icon(Icons.Rounded.Pause, null, Modifier.size(18.dp), ink)
         }
-        Box(Modifier.size(diameter * .42f).clip(CircleShape).background(Color(0xFF050505))
-            .border(1.dp, Color(0xFF222222), CircleShape)
-            .semantics { contentDescription = "Select" }
-            .clickable(role = Role.Button) { wheel.send(WheelEvent.Center) })
+        val settings = androidx.compose.ui.platform.LocalViewConfiguration.current
+        val centerSettings = remember(settings) {
+            object : androidx.compose.ui.platform.ViewConfiguration by settings {
+                override val longPressTimeoutMillis = 450L
+            }
+        }
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalViewConfiguration provides centerSettings) {
+            Box(Modifier.size(diameter * .42f).clip(CircleShape).background(Color(0xFF050505))
+                .border(1.dp, Color(0xFF222222), CircleShape)
+                .semantics { contentDescription = "Select" }
+                .combinedClickable(role = Role.Button, hapticFeedbackEnabled = false, onLongClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    wheel.send(WheelEvent.CenterLong)
+                }) { wheel.send(WheelEvent.Center) })
+        }
     }
 }

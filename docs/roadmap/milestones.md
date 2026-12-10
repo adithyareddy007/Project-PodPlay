@@ -25,4 +25,4 @@ Distribution signing certificate SHA-256 — `a2786991dc2e5d4d8b263f73c2252092a2
 
 ## Unreleased click-wheel interface
 
-Home, Search and Now Playing share a portrait device shell. Playlists, Artists, Albums, Songs and Settings are placeholders in this build. The published alpha retains its original interface.
+Home, Library, Feed, Queue, Recently Played and Output share the click-wheel shell with Search and Now Playing. Physical route changes and Cast handoff still need device testing.

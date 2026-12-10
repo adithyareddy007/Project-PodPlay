@@ -35,9 +35,11 @@ import com.podplay.app.ui.theme.PodPlayTheme
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun PlayerPage(player: PlaybackController, wheel: WheelController, back: () -> Unit) {
+internal fun PlayerPage(player: PlaybackController, wheel: WheelController, navigate: (String) -> Unit, back: () -> Unit) {
+    BluetoothPermission()
     val state by player.state.collectAsStateWithLifecycle()
-    val audio = LocalContext.current.getSystemService(AudioManager::class.java)
+    val context = LocalContext.current
+    val audio = context.getSystemService(AudioManager::class.java)
     var seeking by remember(state.currentTrack?.id) { mutableStateOf(false) }
     var volume by remember { mutableStateOf<Float?>(null) }
     var tick by remember { mutableIntStateOf(0) }
@@ -48,6 +50,7 @@ internal fun PlayerPage(player: PlaybackController, wheel: WheelController, back
     wheel.HandleWheel { event ->
         val current = player.state.value
         when (event) {
+            WheelEvent.CenterLong -> navigate("queue")
             WheelEvent.Center -> {
                 volume = null
                 if (current.durationMs > 0) seeking = !seeking
@@ -56,6 +59,12 @@ internal fun PlayerPage(player: PlaybackController, wheel: WheelController, back
                 val target = (current.positionMs + event.steps * 5000L).coerceIn(0, current.durationMs)
                 player.seekToProgress(target.toFloat() / current.durationMs)
             } else if (audio != null) {
+                val remote = castVolume(context, event.steps)
+                if (remote != null) {
+                    volume = remote
+                    tick++
+                    return@HandleWheel
+                }
                 val stream = AudioManager.STREAM_MUSIC
                 val max = audio.getStreamMaxVolume(stream).coerceAtLeast(1)
                 val target = (audio.getStreamVolume(stream) + event.steps).coerceIn(0, max)
@@ -66,7 +75,7 @@ internal fun PlayerPage(player: PlaybackController, wheel: WheelController, back
             else -> Unit
         }
     }
-    NowPlayingScreen(state, seeking, volume, back, wheel::send)
+    NowPlayingScreen(state, seeking, volume, back, navigate)
 }
 
 internal fun clockTime(ms: Long): String {
@@ -90,10 +99,18 @@ private fun dominant(bitmap: android.graphics.Bitmap): Color {
 
 @Composable
 private fun NowPlayingScreen(
-    state: PlayerUiState, seeking: Boolean, volume: Float?, back: () -> Unit, send: (WheelEvent) -> Unit
+    state: PlayerUiState, seeking: Boolean, volume: Float?, back: () -> Unit, navigate: (String) -> Unit
 ) {
+    val k = scale()
     val track = state.currentTrack
-    val url = track?.artworkUrl
+    if (track == null) {
+        Column {
+            DisplayBar("NOW PLAYING", back)
+            Box(Modifier.fillMaxSize(), Alignment.Center) { Text("NOTHING PLAYING", fontSize = (12 * k).sp, letterSpacing = (2 * k).sp) }
+        }
+        return
+    }
+    val url = track.artworkUrl
     var tint by remember(url) { mutableStateOf(Color(0xFF333740)) }
     val context = LocalContext.current
     val cover = remember(url, context) {
@@ -106,64 +123,48 @@ private fun NowPlayingScreen(
             radius = constraints.maxWidth * .93f)
         Column(Modifier.fillMaxSize().background(glow)) {
             DisplayBar("NOW PLAYING", back)
-            Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.SpaceEvenly) {
+            Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = (20 * k).dp),
+                verticalArrangement = Arrangement.spacedBy((24 * k).dp, Alignment.CenterVertically)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(artSize).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1D1D20)),
+                    Box(Modifier.size(artSize).clip(RoundedCornerShape((10 * k).dp)).background(Color(0xFF1D1D20)),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(.4f), Color.Gray)
                         if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                             onSuccess = { tint = dominant(it.result.image.toBitmap()) })
                     }
-                    Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("NOW PLAYING", color = Color.LightGray, fontSize = 11.sp, letterSpacing = 1.4.sp)
-                        Text(track?.title ?: "Nothing playing", fontWeight = FontWeight.Bold,
-                            fontSize = 23.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(track?.artist ?: "Search for a song", color = PodPlayColors.TextSecondary,
-                            fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!track?.album.isNullOrBlank()) Text(track.album.uppercase(), fontSize = 11.sp,
-                            letterSpacing = 1.sp, color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.padding(start = (16 * k).dp), verticalArrangement = Arrangement.spacedBy((5 * k).dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val paused = !state.isPlaying && !state.isBuffering
+                            if (paused) Icon(Icons.Rounded.Pause, null, Modifier.size((8 * k).dp))
+                            Text(if (paused) " PAUSED" else "NOW PLAYING", color = Color.LightGray, fontSize = (11 * k).sp, letterSpacing = (1.4f * k).sp)
+                        }
+                        Text(track.title, fontWeight = FontWeight.Bold,
+                            fontSize = (23 * k).sp, lineHeight = (26 * k).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = PodPlayColors.TextSecondary,
+                            fontSize = (15 * k).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (track.album.isNotBlank()) Text(track.album.uppercase(), fontSize = (11 * k).sp,
+                            letterSpacing = (1 * k).sp, color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Column {
-                    Meter(state.progress, if (seeking) 7.dp else 4.dp)
-                    Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(clockTime(state.positionMs), fontSize = 12.sp, color = Color.LightGray)
-                        if (seeking) Text("SEEK  ±5s", fontSize = 11.sp, letterSpacing = 1.sp)
+                    Meter(state.progress, if (seeking) (7 * k).dp else (4 * k).dp)
+                    Row(Modifier.fillMaxWidth().padding(top = (5 * k).dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(clockTime(state.positionMs), fontSize = (12 * k).sp, color = Color.LightGray)
+                        if (seeking) Text("SEEK  ±5s", fontSize = (11 * k).sp, letterSpacing = (1 * k).sp)
                         Text(if (state.durationMs > 0) "-" + clockTime(state.durationMs - state.positionMs) else "--:--",
-                            fontSize = 12.sp, color = Color.LightGray)
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    fun press(event: WheelEvent) = { send(event) }
-                    val dim = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0x22FFFFFF), contentColor = Color.White)
-                    FilledIconButton(press(WheelEvent.Prev), Modifier.size(48.dp), colors = dim) {
-                        Icon(Icons.Rounded.SkipPrevious, "Previous")
-                    }
-                    FilledIconButton(press(WheelEvent.PlayPause), Modifier.size(64.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
-                        Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            if (state.isPlaying) "Pause" else "Play", Modifier.size(34.dp))
-                    }
-                    FilledIconButton(press(WheelEvent.Next), Modifier.size(48.dp), colors = dim) {
-                        Icon(Icons.Rounded.SkipNext, "Next")
-                    }
-                }
-                Box(Modifier.height(20.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    when {
-                        state.errorMessage != null -> Text("Playback failed. Press play to retry.", fontSize = 12.sp)
-                        state.isBuffering -> Text("BUFFERING", fontSize = 11.sp, letterSpacing = 1.sp)
+                            fontSize = (12 * k).sp, color = Color.LightGray)
                     }
                 }
             }
+            if (state.errorMessage != null) Text("Playback failed. Press play to retry.", Modifier.align(Alignment.CenterHorizontally))
+            OutputBar(navigate)
         }
-        if (volume != null) Row(Modifier.align(Alignment.TopCenter).padding(top = 5.dp)
-            .clip(CircleShape).background(Color(0xFF262626)).padding(10.dp),
+        if (volume != null) Row(Modifier.align(Alignment.TopCenter).padding(top = (5 * k).dp)
+            .clip(CircleShape).background(Color(0xFF262626)).padding((10 * k).dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Rounded.VolumeUp, "Media volume", Modifier.size(18.dp))
-            Box(Modifier.padding(start = 8.dp).width(100.dp)) { Meter(volume, 5.dp) }
+            Icon(Icons.AutoMirrored.Rounded.VolumeUp, "Media volume", Modifier.size((18 * k).dp))
+            Box(Modifier.padding(start = (8 * k).dp).width((100 * k).dp)) { Meter(volume, (5 * k).dp) }
         }
     }
 }

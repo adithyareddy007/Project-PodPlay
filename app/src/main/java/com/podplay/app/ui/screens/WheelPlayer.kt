@@ -1,6 +1,7 @@
 package com.podplay.app.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +24,8 @@ internal fun WheelController.HandleWheel(handle: (WheelEvent) -> Unit) {
     }
 }
 
+internal val homeLabels = listOf("NOW PLAYING", "SEARCH", "FEED", "LIBRARY", "SETTINGS")
+
 @Composable
 fun WheelPlayer(app: AppContainer, session: BrowserSession) {
     val nav = rememberNavController()
@@ -40,32 +43,49 @@ fun WheelPlayer(app: AppContainer, session: BrowserSession) {
             }
         }
     }
+    fun menu(labels: List<String>) = labels.map { label ->
+        MenuRow(label) {
+            when (label) {
+                "NOW PLAYING" -> nav.navigate("player")
+                "SEARCH" -> nav.navigate("search")
+                "FEED" -> nav.navigate("feed")
+                "LIBRARY" -> nav.navigate("library")
+                "QUEUE" -> nav.navigate("queue")
+                "RECENTLY PLAYED" -> nav.navigate("recent")
+                else -> Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     DeviceShell(wheel) {
         NavHost(nav, startDestination = "home") {
             composable("home") {
-                val selected by session.selection.collectAsStateWithLifecycle()
                 val recent by app.localStore.recentTracks.collectAsStateWithLifecycle()
                 val art by remember(player) {
                     player.state.map { it.currentTrack?.artworkUrl }.distinctUntilChanged()
                 }.collectAsStateWithLifecycle(initialValue = null)
-                fun open(index: Int) {
-                    session.selection.value = index
-                    when (menu[index]) {
-                        "SEARCH" -> nav.navigate("search")
-                        "NOW PLAYING" -> nav.navigate("player")
-                        else -> Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                wheel.HandleWheel {
-                    when (it) {
-                        is WheelEvent.Rotate -> session.selection.update { n -> (n + it.steps).coerceIn(menu.indices) }
-                        WheelEvent.Center -> open(session.selection.value)
-                        else -> Unit
-                    }
-                }
-                HomeScreen(selected, art ?: recent.firstOrNull()?.artworkUrl, ::open)
+                MenuList(menu(homeLabels), wheel, art ?: recent.firstOrNull()?.artworkUrl)
             }
-            composable("player") { PlayerPage(player, wheel) { nav.navigateUp() } }
+            composable("library") {
+                Column {
+                    DisplayBar("LIBRARY") { nav.navigateUp() }
+                    MenuList(menu(listOf("PLAYLISTS", "ARTISTS", "ALBUMS", "SONGS", "QUEUE", "RECENTLY PLAYED")), wheel)
+                }
+            }
+            composable("feed") { FeedPage(app, wheel, { nav.navigateUp() }) { nav.navigate("player") } }
+            composable("recent") {
+                val tracks by app.localStore.recentTracks.collectAsStateWithLifecycle()
+                Column {
+                    DisplayBar("RECENT") { nav.navigateUp() }
+                    if (tracks.isEmpty()) Message("NOTHING PLAYED YET")
+                    else SongList(tracks, wheel, play = {
+                        player.playTrack(tracks[it], tracks.drop(it) + tracks.take(it))
+                        nav.navigate("player")
+                    }) { wheel.songActions(player, tracks[it]) }
+                }
+            }
+            composable("queue") { QueuePage(player, wheel) { nav.navigateUp() } }
+            composable("output") { OutputPage(wheel) { nav.navigateUp() } }
+            composable("player") { PlayerPage(player, wheel, { nav.navigate(it) }) { nav.navigateUp() } }
             composable("search") { SearchPage(app, session, { nav.navigateUp() }) { nav.navigate("player") } }
         }
     }

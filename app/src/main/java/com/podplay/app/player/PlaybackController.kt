@@ -23,8 +23,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
+
+data class QueueState(val items: List<Track>, val currentIndex: Int)
 
 /** Maps the session's playlist and playback state to the click-wheel UI. */
 @OptIn(UnstableApi::class)
@@ -35,6 +39,39 @@ class PlaybackController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerUiState())
     val state = _state.asStateFlow()
+
+    val queue = state.map { QueueState(it.queue, it.currentIndex) }.distinctUntilChanged()
+
+    fun enqueue(track: Track, next: Boolean) {
+        val p = controller ?: return
+        val index = if (next) (p.currentMediaItemIndex + 1).coerceIn(0, p.mediaItemCount) else p.mediaItemCount
+        if (p.deviceInfo.playbackType == androidx.media3.common.DeviceInfo.PLAYBACK_TYPE_REMOTE) {
+            scope.launch {
+                val item = castItem(track) ?: return@launch
+                if (p.deviceInfo.playbackType == androidx.media3.common.DeviceInfo.PLAYBACK_TYPE_REMOTE)
+                    p.addMediaItem(if (next) (p.currentMediaItemIndex + 1).coerceIn(0, p.mediaItemCount) else p.mediaItemCount, item)
+                else enqueue(track, next)
+            }
+        } else p.addMediaItem(index, track.toMediaItem())
+    }
+
+    private suspend fun castItem(track: Track) = providerResult {
+        repository.remoteItem(track.toMediaItem())
+    }.onFailure {
+        android.widget.Toast.makeText(context, "CAST FAILED", android.widget.Toast.LENGTH_SHORT).show()
+        androidx.mediarouter.media.MediaRouter.getInstance(context).defaultRoute.select()
+    }.getOrNull()
+
+    fun remove(index: Int) {
+        controller?.let { if (index in 0 until it.mediaItemCount) it.removeMediaItem(index) }
+    }
+
+    fun playNext(index: Int) {
+        val p = controller ?: return
+        val current = p.currentMediaItemIndex
+        if (index in 0 until p.mediaItemCount && index != current)
+            p.moveMediaItem(index, if (index < current) current else current + 1)
+    }
 
     private var controller: MediaController? = null
     private var connection: Deferred<MediaController>? = null
@@ -82,22 +119,15 @@ class PlaybackController(
                 )
                 return@launch
             }
-            player.setMediaItems(queue.map(Track::toMediaItem), selected.coerceAtLeast(0), C.TIME_UNSET)
+            val remote = androidx.media3.common.DeviceInfo.PLAYBACK_TYPE_REMOTE
+            val items = if (player.deviceInfo.playbackType == remote) {
+                val resolved = queue.map { castItem(it) ?: return@launch }
+                if (player.deviceInfo.playbackType == remote) resolved else queue.map(Track::toMediaItem)
+            } else queue.map(Track::toMediaItem)
+            player.setMediaItems(items, selected.coerceAtLeast(0), C.TIME_UNSET)
             player.prepare()
             player.play()
 
-            if (queue.size == 1 && !track.id.startsWith("audius:")) {
-                val radio = repository.fetchRadioRecommendations(track).getOrNull().orEmpty()
-                if (radio.isNotEmpty() && player.mediaItemCount == 1 &&
-                    player.currentMediaItem?.mediaId == track.id
-                ) {
-                    player.addMediaItems(radio.map(Track::toMediaItem))
-                    // Preparation has to restart if the seed ended while radio was loading.
-                    if (player.playbackState == Player.STATE_ENDED && player.playWhenReady) {
-                        player.seekToNextMediaItem()
-                    }
-                }
-            }
         }
     }
 

@@ -12,9 +12,9 @@ This document describes the product direction and repository conventions. See th
 - **Build** — Kotlin 2.5.0, Gradle 9.6.0 on JDK 25, AGP 9.5.3, and Java 17 source and target compatibility.
 - **Android**: Min SDK 26, Compile & Target SDK 37.
 - **UI**: Jetpack Compose BOM 2026.08.00, Material 3, Coil 3.4.0.
-- **Playback**: Media3 1.11.0, ExoPlayer, MediaSessionService, `OkHttpDataSource.Factory`.
+- **Playback**: Media3 1.11.0, ExoPlayer, CastPlayer, MediaSessionService, `OkHttpDataSource.Factory`.
 - **Data**: YouTube Music InnerTube, NewPipe Extractor v0.26.3 (`YouTubeAudioExtractor`), Audius (`AudiusCatalog`), OkHttp 4.12.0.
-- **State & Storage**: Coroutines & StateFlow, kotlinx.serialization, SharedPreferences (`LocalLibraryStore`), Android Keystore AES-GCM (`YtAuthManager`).
+- **State & Storage**: Coroutines & StateFlow, kotlinx.serialization, Room for history, SharedPreferences for likes, Android Keystore AES-GCM (`YtAuthManager`).
 
 ## 3. Architecture & Core Package Map
 - `MainActivity.kt`: Hosts Jetpack Compose.
