@@ -52,13 +52,15 @@ class YtMusicRepository(
     suspend fun fetchRadioRecommendations(seedTrack: Track): Result<List<Track>> =
         providerResult { innerTube.fetchUpNextRadio(seedTrack.id, seedTrack.playlistId) }
 
-    suspend fun resolveStreamUrl(videoId: String): ResolvedStream? {
+    @Volatile internal var castProxy: com.podplay.app.player.CastStreamProxy? = null
+
+    suspend fun resolveStreamUrl(videoId: String, preferAac: Boolean = false): ResolvedStream? {
         if (videoId.startsWith("audius:")) {
             val id = videoId.removePrefix("audius:")
             if (!isAudiusId(id)) return null
             return ResolvedStream("https://api.audius.co/v1/tracks/$id/stream?app_name=PodPlay", "audio/mpeg", 0, 0)
         }
-        return providerResult { extractor.resolve(videoId) }.getOrNull()
-            ?: innerTube.resolveAudioStream(videoId)
+        return providerResult { extractor.resolve(videoId, preferAac) }.getOrNull()
+            ?: innerTube.resolveAudioStream(videoId, preferAac)
     }
 }

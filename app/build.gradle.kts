@@ -45,12 +45,15 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging.resources.excludes += "META-INF/services/javax.script.ScriptEngineFactory"
 }
 
 dependencies {
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+    implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("androidx.fragment:fragment:1.8.9")
     implementation("androidx.media3:media3-cast:1.11.0")
     implementation("androidx.room:room-runtime:2.8.4")

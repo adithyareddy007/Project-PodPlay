@@ -34,3 +34,9 @@ Page transitions and playback updates should leave the controls stationary. A wh
 The UI can close while audio continues. The service measures elapsed playing time across pauses and buffering. At half the duration or 30 seconds, whichever comes first, Room increments the track count and trims history to 100 entries in a transaction. Legacy rows retain their relative order and start with one play.
 
 The same MediaSession exposes the local ExoPlayer or remote CastPlayer. The receiver needs HTTPS URLs, so Cast resolves the playlist before transfer. Long queues and expiring provider URLs can cause failures. The local player remains available for fallback.
+
+## ADR 0005. Relay receiver requests through the playback service
+
+**Accepted · 2026-12-10**
+
+Signed provider URLs can depend on the requesting client. The service now relays audio through a session-scoped Wi-Fi endpoint and prefers AAC for casting. This keeps provider URLs off the receiver and requires the phone to remain on Wi-Fi. Local playback continues to resolve streams on demand.

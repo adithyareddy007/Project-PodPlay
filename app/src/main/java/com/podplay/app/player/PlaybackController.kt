@@ -58,7 +58,7 @@ class PlaybackController(
     private suspend fun castItem(track: Track) = providerResult {
         repository.remoteItem(track.toMediaItem())
     }.onFailure {
-        android.widget.Toast.makeText(context, "CAST FAILED", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, "CAST FAILED (${it.javaClass.simpleName})", android.widget.Toast.LENGTH_SHORT).show()
         androidx.mediarouter.media.MediaRouter.getInstance(context).defaultRoute.select()
     }.getOrNull()
 
@@ -77,6 +77,16 @@ class PlaybackController(
     private var connection: Deferred<MediaController>? = null
     private var playJob: Job? = null
     private var progressJob: Job? = null
+
+    fun disconnect() {
+        playJob?.cancel()
+        progressJob?.cancel()
+        connection?.cancel()
+        connection = null
+        controller?.release()
+        controller = null
+        _state.value = PlayerUiState()
+    }
 
     fun connect() {
         if (controller != null || connection?.isActive == true) return

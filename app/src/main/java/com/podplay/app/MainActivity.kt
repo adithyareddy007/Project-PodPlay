@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
 
         val app = application as PodPlayApp
+        app.playbackController.connect()
         val browser = ViewModelProvider(this)[BrowserSession::class.java]
         setContent {
             PodPlayTheme {

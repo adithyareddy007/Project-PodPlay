@@ -24,9 +24,7 @@ class CastOptionsProvider : OptionsProvider {
 }
 
 internal suspend fun YtMusicRepository.remoteItem(item: MediaItem): MediaItem {
-    val stream = requireNotNull(resolveStreamUrl(item.mediaId))
-    require(stream.streamUrl.startsWith("https://"))
-    return item.buildUpon().setUri(stream.streamUrl).setMimeType(stream.mimeType.substringBefore(';')).build()
+    return requireNotNull(castProxy).register(item)
 }
 
 /** Keep the local playlist available until the receiver confirms a remote timeline. */
@@ -48,7 +46,20 @@ internal class CastPlayback(
     private var loaded = false
     private var lastTimeline = Timeline.EMPTY
 
+    private val observer = object : SessionManagerListener<CastSession> {
+        override fun onSessionStarting(s: CastSession) = Unit
+        override fun onSessionStarted(s: CastSession, id: String) { android.util.Log.i("PodCast", "Session started") }
+        override fun onSessionStartFailed(s: CastSession, code: Int) = fail(code.toString())
+        override fun onSessionEnding(s: CastSession) { if (active && loaded && remote.mediaItemCount > 0) rememberRemote() }
+        override fun onSessionEnded(s: CastSession, code: Int) { android.util.Log.i("PodCast", "Session ended code=$code") }
+        override fun onSessionResuming(s: CastSession, id: String) = Unit
+        override fun onSessionResumed(s: CastSession, suspended: Boolean) = Unit
+        override fun onSessionResumeFailed(s: CastSession, code: Int) = fail(code.toString())
+        override fun onSessionSuspended(s: CastSession, code: Int) = Unit
+    }
+
     fun start() {
+        context.sessionManager.addSessionManagerListener(observer, CastSession::class.java)
         remote.addListener(this)
         remote.setSessionAvailabilityListener(this)
         if (remote.isCastSessionAvailable) onCastSessionAvailable()
@@ -58,6 +69,11 @@ internal class CastPlayback(
         if (active || transfer?.isActive == true) return
         transfer = scope.launch {
             try {
+                if (app.repository.castProxy == null) {
+                    val server = CastStreamProxy(app)
+                    app.repository.castProxy = server
+                    withContext(Dispatchers.IO) { server.start() }
+                }
                 val original = List(local.mediaItemCount, local::getMediaItemAt)
                 val resolved = withTimeout(45000L) {
                     original.chunked(4).flatMap { batch ->
@@ -96,7 +112,9 @@ internal class CastPlayback(
                 fail()
             } catch (cancel: CancellationException) {
                 throw cancel
-            } catch (_: Exception) { fail() }
+            } catch (e: Exception) {
+                fail(e.message?.takeIf { it in listOf("NO_WIFI", "NO_IPV4", "NO_STREAM") } ?: e.javaClass.simpleName)
+            }
         }
     }
 
@@ -112,6 +130,7 @@ internal class CastPlayback(
 
     override fun onEvents(player: Player, events: Player.Events) {
         if (!active || !remote.isCastSessionAvailable) return
+        if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) android.util.Log.i("PodCast", "Media load state=${player.playbackState}")
         if (player.playbackState == Player.STATE_READY) loaded = true
         if (loaded && player.mediaItemCount > 0 && player.playerError == null) rememberRemote()
         if (active && loaded && player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0 && resume) {
@@ -124,16 +143,24 @@ internal class CastPlayback(
     }
 
     override fun onPlayerError(error: PlaybackException) {
-        if (active) scope.launch { yield(); fail() }
+        if (active) scope.launch { yield(); fail(error.errorCode.toString()) }
     }
 
-    private fun fail() {
-        Toast.makeText(app, "CAST FAILED", Toast.LENGTH_SHORT).show()
+    private fun fail(code: String = "LOAD_TIMEOUT") {
+        android.util.Log.e("PodCast", "Cast failure code=$code")
+        Toast.makeText(app, "CAST FAILED ($code)", Toast.LENGTH_SHORT).show()
         onCastSessionUnavailable()
         context.sessionManager.endCurrentSession(true)
     }
 
+    private fun stopProxy() {
+        val proxy = app.repository.castProxy ?: return
+        app.repository.castProxy = null
+        proxy.shutdown()
+    }
+
     override fun onCastSessionUnavailable() {
+        stopProxy()
         transfer?.cancel()
         if (!active) return
         active = false
@@ -146,7 +173,17 @@ internal class CastPlayback(
         switch(local)
     }
 
+    fun endForRemoval() {
+        stopProxy()
+        active = false
+        transfer?.cancel()
+        remote.setSessionAvailabilityListener(null)
+        if (context.sessionManager.currentCastSession != null) context.sessionManager.endCurrentSession(true)
+    }
+
     fun release() {
+        stopProxy()
+        context.sessionManager.removeSessionManagerListener(observer, CastSession::class.java)
         scope.cancel()
         remote.setSessionAvailabilityListener(null)
         remote.removeListener(this)

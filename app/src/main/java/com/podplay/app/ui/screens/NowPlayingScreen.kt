@@ -1,6 +1,8 @@
 package com.podplay.app.ui.screens
 
 import android.media.AudioManager
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -11,53 +13,80 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.*
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
-import androidx.core.graphics.get
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.request.allowHardware
-import coil3.request.ImageRequest
-import coil3.toBitmap
 import com.podplay.app.data.model.PlayerUiState
 import com.podplay.app.data.model.Track
 import com.podplay.app.player.PlaybackController
 import com.podplay.app.ui.components.*
-import com.podplay.app.ui.theme.PodPlayColors
 import com.podplay.app.ui.theme.PodPlayTheme
 import kotlinx.coroutines.delay
 
 @Composable
 internal fun PlayerPage(player: PlaybackController, wheel: WheelController, navigate: (String) -> Unit, back: () -> Unit) {
     BluetoothPermission()
+    var output by remember { mutableStateOf(false) }
     val state by player.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val audio = context.getSystemService(AudioManager::class.java)
-    var seeking by remember(state.currentTrack?.id) { mutableStateOf(false) }
+    val key = state.currentTrack?.id to state.currentIndex
+    var seeking by remember(key) { mutableStateOf(false) }
+    var pending by remember(key) { mutableStateOf<Long?>(null) }
+    var last by remember(key) { mutableLongStateOf(0) }
+    var activity by remember(key) { mutableIntStateOf(0) }
     var volume by remember { mutableStateOf<Float?>(null) }
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(tick) {
-        delay(1500)
-        volume = null
+    fun commit() {
+        val target = pending ?: return
+        val current = player.state.value
+        if (current.currentTrack?.id == key.first && current.currentIndex == key.second && current.durationMs > 0)
+            player.seekToProgress(target.toFloat() / current.durationMs)
+        pending = null
     }
+    fun exit() {
+        commit()
+        seeking = false
+        last = 0
+    }
+    fun scrub(ms: Long) {
+        if (state.durationMs <= 0) return
+        seeking = true
+        volume = null
+        pending = ms.coerceIn(0, state.durationMs)
+        activity++
+    }
+    LaunchedEffect(key, activity, seeking) {
+        if (seeking) {
+            delay(200)
+            commit()
+            delay(3800)
+            exit()
+        }
+    }
+    DisposableEffect(key) { onDispose { commit() } }
+    androidx.activity.compose.BackHandler(seeking) { exit() }
+    LaunchedEffect(tick) { delay(1500); volume = null }
     wheel.HandleWheel { event ->
         val current = player.state.value
         when (event) {
-            WheelEvent.CenterLong -> navigate("queue")
+            WheelEvent.CenterLong -> { exit(); navigate("queue") }
+            WheelEvent.Home, WheelEvent.Next, WheelEvent.Prev -> exit()
             WheelEvent.Center -> {
                 volume = null
-                if (current.durationMs > 0) seeking = !seeking
+                if (seeking) exit() else if (current.durationMs > 0) seeking = true
             }
             is WheelEvent.Rotate -> if (seeking && current.durationMs > 0) {
-                val target = (current.positionMs + event.steps * 5000L).coerceIn(0, current.durationMs)
-                player.seekToProgress(target.toFloat() / current.durationMs)
+                val now = android.os.SystemClock.uptimeMillis()
+                val first = if (now - last < 120) 15000L else 5000L
+                last = now
+                val delta = first + (kotlin.math.abs(event.steps) - 1) * 15000L
+                scrub((pending ?: current.positionMs) + if (event.steps > 0) delta else -delta)
             } else if (audio != null) {
                 val remote = castVolume(context, event.steps)
                 if (remote != null) {
@@ -75,7 +104,13 @@ internal fun PlayerPage(player: PlaybackController, wheel: WheelController, navi
             else -> Unit
         }
     }
-    NowPlayingScreen(state, seeking, volume, back, navigate)
+    NowPlayingScreen(state.copy(positionMs = pending ?: state.positionMs), seeking, volume,
+        { if (seeking) exit() else back() }, { exit(); if (it == "output") output = true else navigate(it) }, ::scrub, ::commit)
+    androidx.compose.animation.AnimatedVisibility(output,
+        enter = androidx.compose.animation.slideInVertically { it },
+        exit = androidx.compose.animation.slideOutVertically { it }) {
+        LcdSheet(wheel) { output = false }
+    }
 }
 
 internal fun clockTime(ms: Long): String {
@@ -83,77 +118,60 @@ internal fun clockTime(ms: Long): String {
     return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }
 
-// Quantize a small sample so neighboring shades count toward the same dominant color.
-private fun dominant(bitmap: android.graphics.Bitmap): Color {
-    val counts = IntArray(4096)
-    for (y in 0 until bitmap.height step maxOf(1, bitmap.height / 32)) {
-        for (x in 0 until bitmap.width step maxOf(1, bitmap.width / 32)) {
-            val rgb = bitmap[x, y]
-            val bin = ((rgb shr 12) and 0xf00) or ((rgb shr 8) and 0xf0) or ((rgb shr 4) and 15)
-            counts[bin]++
-        }
-    }
-    val bin = counts.indices.maxBy { counts[it] }
-    return Color((bin shr 8) * 17, ((bin shr 4) and 15) * 17, (bin and 15) * 17)
-}
-
 @Composable
 private fun NowPlayingScreen(
-    state: PlayerUiState, seeking: Boolean, volume: Float?, back: () -> Unit, navigate: (String) -> Unit
+    state: PlayerUiState, seeking: Boolean, volume: Float?, back: () -> Unit, navigate: (String) -> Unit,
+    scrub: (Long) -> Unit = {}, commit: () -> Unit = {}
 ) {
     val k = scale()
     val track = state.currentTrack
     if (track == null) {
+        ArtworkBackdrop(null)
         Column {
             DisplayBar("NOW PLAYING", back)
             Box(Modifier.fillMaxSize(), Alignment.Center) { Text("NOTHING PLAYING", fontSize = (12 * k).sp, letterSpacing = (2 * k).sp) }
         }
         return
     }
-    val url = track.artworkUrl
-    var tint by remember(url) { mutableStateOf(Color(0xFF333740)) }
-    val context = LocalContext.current
-    val cover = remember(url, context) {
-        url?.let { ImageRequest.Builder(context).data(it).allowHardware(false).build() }
-    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val artSize = minOf(maxWidth * .40f, maxHeight * .39f)
-        val glow = Brush.radialGradient(listOf(tint.copy(alpha = .62f), Color.Transparent),
-            center = androidx.compose.ui.geometry.Offset(constraints.maxWidth * .24f, constraints.maxHeight * .33f),
-            radius = constraints.maxWidth * .93f)
-        Column(Modifier.fillMaxSize().background(glow)) {
-            DisplayBar("NOW PLAYING", back)
-            Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = (20 * k).dp),
-                verticalArrangement = Arrangement.spacedBy((24 * k).dp, Alignment.CenterVertically)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(artSize).clip(RoundedCornerShape((10 * k).dp)).background(Color(0xFF1D1D20)),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(.4f), Color.Gray)
-                        if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                            onSuccess = { tint = dominant(it.result.image.toBitmap()) })
+        val artSize = minOf((170*k).dp, maxHeight * .46f)
+        ArtworkBackdrop(track.artworkUrl)
+        Column(Modifier.fillMaxSize()) {
+            DisplayBar(if (state.isPlaying || state.isBuffering) "NOW PLAYING" else "PAUSED", back)
+            Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = (12*k).dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                val shape = RoundedCornerShape((14*k).dp)
+                TrackArtwork(track.artworkUrl, Modifier.size(artSize).border((1*k).dp, Color.White.copy(.1f), shape), (14*k).dp)
+                Spacer(Modifier.height((14*k).dp))
+                Text(track.title, Modifier.basicMarquee(iterations = Int.MAX_VALUE), color = Color.White,
+                    fontSize = (20*k).sp, lineHeight = (24*k).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.height((3*k).dp))
+                Text(track.artist, color = Color(0xFFC7C7CC), fontSize = (14*k).sp, lineHeight = (17*k).sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val latest by rememberUpdatedState(scrub)
+                val finish by rememberUpdatedState(commit)
+                Box(Modifier.fillMaxWidth().pointerInput(state.durationMs) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        fun update(x: Float) = latest((state.durationMs * (x / size.width).coerceIn(0f, 1f)).toLong())
+                        update(down.position.x)
+                        drag(down.id) { it.consume(); update(it.position.x) }
+                        finish()
                     }
-                    Column(Modifier.padding(start = (16 * k).dp), verticalArrangement = Arrangement.spacedBy((5 * k).dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val paused = !state.isPlaying && !state.isBuffering
-                            if (paused) Icon(Icons.Rounded.Pause, null, Modifier.size((8 * k).dp))
-                            Text(if (paused) " PAUSED" else "NOW PLAYING", color = Color.LightGray, fontSize = (11 * k).sp, letterSpacing = (1.4f * k).sp)
+                }) {
+                    Column {
+                        Spacer(Modifier.height((12*k).dp))
+                        Meter(state.progress, ((if (seeking) 8 else 4)*k).dp)
+                        Row(Modifier.fillMaxWidth().padding(top = (6*k).dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            val ink = if (seeking) Color.White else Color(0xFF9A9A9A)
+                            Text(clockTime(state.positionMs), color = ink, fontSize = (12*k).sp)
+                            Text("-" + clockTime(state.durationMs - state.positionMs), color = ink, fontSize = (12*k).sp)
                         }
-                        Text(track.title, fontWeight = FontWeight.Bold,
-                            fontSize = (23 * k).sp, lineHeight = (26 * k).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(track.artist, color = PodPlayColors.TextSecondary,
-                            fontSize = (15 * k).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (track.album.isNotBlank()) Text(track.album.uppercase(), fontSize = (11 * k).sp,
-                            letterSpacing = (1 * k).sp, color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                }
-                Column {
-                    Meter(state.progress, if (seeking) (7 * k).dp else (4 * k).dp)
-                    Row(Modifier.fillMaxWidth().padding(top = (5 * k).dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(clockTime(state.positionMs), fontSize = (12 * k).sp, color = Color.LightGray)
-                        if (seeking) Text("SEEK  ±5s", fontSize = (11 * k).sp, letterSpacing = (1 * k).sp)
-                        Text(if (state.durationMs > 0) "-" + clockTime(state.durationMs - state.positionMs) else "--:--",
-                            fontSize = (12 * k).sp, color = Color.LightGray)
+                    if (seeking) Canvas(Modifier.matchParentSize()) {
+                        drawCircle(Color.White, (7*k).dp.toPx(), androidx.compose.ui.geometry.Offset(
+                            size.width * state.progress, (16*k).dp.toPx()))
                     }
                 }
             }
@@ -170,8 +188,8 @@ private fun NowPlayingScreen(
 }
 
 @Composable
-private fun Meter(fraction: Float, height: Dp) {
-    Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(Color(0x44FFFFFF))) {
+internal fun Meter(fraction: Float, height: Dp) {
+    Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(Color(0x33FFFFFF))) {
         Spacer(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Color.White, CircleShape))
     }
 }

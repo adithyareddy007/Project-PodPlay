@@ -17,3 +17,5 @@
 - [ ] Check haptics, artwork, media volume and five-second seeking on a physical phone.
 - [x] Add Library, Queue, Room history, cached YouTube Music shelves and output selection.
 - [ ] Verify USB and Bluetooth route changes, Cast transfer in both directions and receiver failure recovery with physical hardware.
+- [x] Center menus, add accelerated scrubbing, artwork backdrops, predictive navigation and launcher assets.
+- [x] Implement task removal cleanup, active output naming, pipeline diagnostics and a session-scoped Cast proxy.

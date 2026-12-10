@@ -34,8 +34,11 @@ class PodPlayMediaService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        val notifications = androidx.media3.session.DefaultMediaNotificationProvider.Builder(this).build()
+        notifications.setSmallIcon(com.podplay.app.R.drawable.ic_notification)
+        setMediaNotificationProvider(notifications)
         val app = application as PodPlayApp
-        val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        val userAgent = STREAM_AGENT
         val httpFactory = OkHttpDataSource.Factory(app.innerTubeClient.okHttpClient)
             .setDefaultRequestProperties(mapOf("User-Agent" to userAgent))
         val dataSourceFactory = ResolvingDataSource.Factory(httpFactory) { spec ->
@@ -67,6 +70,7 @@ class PodPlayMediaService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setMaxSeekToPreviousPositionMs(3500L)
             .build()
+        (player as ExoPlayer).addAnalyticsListener(PipelineMonitor(player))
         var history = PlaybackHistory()
         var previous: com.podplay.app.data.model.Track? = null
         var duration = 0L
@@ -113,6 +117,7 @@ class PodPlayMediaService : MediaSessionService() {
             .setSessionActivity(launchIntent)
             .build()
         val session = requireNotNull(mediaSession)
+        android.util.Log.i("PodCast", "Play Services=" + com.google.android.gms.common.GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this))
         casting = runCatching {
             CastPlayback(app, session) { target ->
                 player.removeListener(listener)
@@ -123,7 +128,8 @@ class PodPlayMediaService : MediaSessionService() {
                 timer.removeCallbacks(tick)
                 if (player.isPlaying) timer.postDelayed(tick, 250)
             }.also { it.start() }
-        }.getOrNull()
+        }.onSuccess { android.util.Log.i("PodCast", "CastContext initialized") }
+            .onFailure { android.util.Log.e("PodCast", "CastContext failed", it) }.getOrNull()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -149,10 +155,17 @@ class PodPlayMediaService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaSession?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
-            stopSelf()
-        }
+        android.util.Log.i("PodCast", "Task removed, stopping media session")
+        mediaSession?.player?.pause()
+        casting?.endForRemoval()
+        pauseAllPlayersAndStopSelf()
+        mediaSession?.player?.stop()
+        mediaSession?.player?.clearMediaItems()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(android.app.NotificationManager::class.java)?.cancel(
+            androidx.media3.session.DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID
+        )
+        (application as PodPlayApp).playbackController.disconnect()
     }
 
     override fun onDestroy() {

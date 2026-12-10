@@ -54,7 +54,7 @@ graph LR
     Page -->|Volume| Audio[AudioManager]
 ```
 
-Each 25 degrees advances one step. Home and Library share MenuList. Search replaces the queue with one song. Feed queues the selected shelf. Queue reads the Media3 timeline. A 450 ms center hold opens Queue or song actions. Output uses MediaRouter and the system route picker.
+Each 25 degrees advances one step. Home and Library share MenuList. Search replaces the queue with one song. Feed queues the selected shelf. Queue reads the Media3 timeline. A 450 ms center hold opens Queue or song actions. Output uses the active media route on API 33+, with a device-priority fallback on older phones. The LCD sheet routes wheel events to local volume, Cast discovery or pipeline inspection. Navigation Compose animates the LCD independently of the wheel.
 
 ## 5. Data & DI Architecture
 

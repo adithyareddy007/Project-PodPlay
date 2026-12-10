@@ -9,7 +9,11 @@
 
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <application
+        android:enableOnBackInvokedCallback="true"
         android:name=".PodPlayApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

@@ -10,13 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
-import coil3.compose.AsyncImage
 import com.podplay.app.data.model.Track
 import com.podplay.app.ui.components.*
 import com.podplay.app.ui.theme.frostedGlass
@@ -29,12 +27,12 @@ internal data class MenuRow(val label: String, val action: () -> Unit)
 internal fun scale() = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 411f
 
 @Composable
-internal fun MenuList(rows: List<MenuRow>, wheel: WheelController, artwork: String? = null) {
+internal fun MenuList(rows: List<MenuRow>, wheel: WheelController) {
     val k = scale()
     var cursor by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
     val pitch = with(androidx.compose.ui.platform.LocalDensity.current) { (38 * k).dp.roundToPx() }
-    LaunchedEffect(cursor) {
+    LaunchedEffect(cursor, scroll.viewportSize) {
         val top = cursor * pitch
         if (top < scroll.value) scroll.scrollTo(top)
         else if (top + pitch > scroll.value + scroll.viewportSize)
@@ -48,8 +46,7 @@ internal fun MenuList(rows: List<MenuRow>, wheel: WheelController, artwork: Stri
         }
     }
     Box(Modifier.fillMaxSize()) {
-        if (artwork != null) AsyncImage(artwork, null, Modifier.fillMaxSize().alpha(.3f).blur(24.dp), contentScale = ContentScale.Crop)
-        Column(Modifier.padding(top = (16*k).dp).verticalScroll(scroll)) {
+        Column(Modifier.align(Alignment.CenterStart).verticalScroll(scroll)) {
             rows.forEachIndexed { i, row ->
                 val active = i == cursor
                 Row(Modifier.fillMaxWidth().height((38*k).dp).clickable { cursor = i; row.action() }

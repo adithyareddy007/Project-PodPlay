@@ -28,12 +28,17 @@ internal fun WheelController.songActions(player: PlaybackController, track: Trac
 
 @Composable
 internal fun LcdActionMenu(wheel: WheelController) {
-    if (wheel.actions.isEmpty()) return
-    BackHandler { wheel.dismiss() }
+    val showing = wheel.actions.isNotEmpty()
+    BackHandler(showing) { wheel.dismiss() }
+    var rows by remember { mutableStateOf(emptyList<MenuRow>()) }
+    if (showing) SideEffect { rows = wheel.actions }
+    androidx.compose.animation.AnimatedVisibility(showing,
+        enter = androidx.compose.animation.slideInVertically { it },
+        exit = androidx.compose.animation.slideOutVertically { it }) {
     val k = scale()
     Box(Modifier.fillMaxSize().background(Color.Black.copy(.62f)).clickable { wheel.dismiss() }, Alignment.Center) {
         Column(Modifier.fillMaxWidth(.76f).background(Color(0xFF1C1C1E), RoundedCornerShape((12*k).dp)).padding(6.dp)) {
-            wheel.actions.forEachIndexed { i, row ->
+            rows.forEachIndexed { i, row ->
                 val active = wheel.highlight == i
                 Box(Modifier.fillMaxWidth().height((40*k).dp).clip(RoundedCornerShape((10*k).dp))
                     .background(if (active) Color.White else Color.Transparent)
@@ -43,6 +48,8 @@ internal fun LcdActionMenu(wheel: WheelController) {
             }
         }
     }
+}
+
 }
 
 @Composable

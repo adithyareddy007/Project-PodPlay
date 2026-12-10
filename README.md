@@ -17,9 +17,9 @@ Requires Android 8.0 or newer. Open the downloaded APK on your phone to install 
 
 ## Unreleased interface
 
-The portrait player opens on Home. Tap Search or select it with the wheel, enter a query, and submit it with the keyboard. Tap a result or press the center button to start playback. On Now Playing, turn the wheel for volume or press the center button to switch to five-second seeking. HOME returns to the menu.
+The portrait player opens on Home. Tap Search or select it with the wheel, enter a query, and submit it with the keyboard. Tap a result or press the center button to start playback. On Now Playing, turn the wheel for volume. Press the center to scrub in five-second steps, or turn quickly for 15-second steps. Drag the timeline to seek by touch. Clearing PodPlay from Recents stops playback. HOME returns to the menu.
 
-Open Library for Queue and Recently Played. Hold the center button on Now Playing to open Queue, or hold it on a song for actions. Feed refreshes YouTube Music shelves after 15 minutes. Tap the device name to choose an output. Settings and the four browsing categories in Library are placeholders.
+Open Library for Queue and Recently Played. Hold the center button on Now Playing to open Queue, or hold it on a song for actions. Feed refreshes YouTube Music shelves after 15 minutes. Tap the device name to adjust volume, view the audio pipeline or select a Cast device on the same Wi-Fi. Settings and the four browsing categories in Library are placeholders.
 
 ## Features in v0.1.0-alpha
 

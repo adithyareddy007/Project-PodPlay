@@ -41,7 +41,9 @@ class WheelController(val clickSound: (() -> Unit)? = null) {
         actions = emptyList()
         highlight = 0
     }
+    internal var modal: ((WheelEvent) -> Unit)? by mutableStateOf(null)
     fun send(event: WheelEvent) {
+        modal?.let { it(event); return }
         if (actions.isEmpty()) stream.tryEmit(event)
         else when (event) {
             WheelEvent.Home -> dismiss()

@@ -112,7 +112,7 @@ class InnerTubeClient(
                 .distinctBy { it.id }
         }
 
-    suspend fun resolveAudioStream(videoId: String): ResolvedStream? = withContext(Dispatchers.IO) {
+    suspend fun resolveAudioStream(videoId: String, preferAac: Boolean = false): ResolvedStream? = withContext(Dispatchers.IO) {
         // Try mobile music & iOS InnerTube client contexts first for direct audio URLs.
         val clientAttempts = listOf(
             PlayerClientSpec(
@@ -138,7 +138,7 @@ class InnerTubeClient(
         var lastError: Exception? = null
         var receivedResponse = false
         for (spec in clientAttempts) {
-            val attempt = providerResult { requestPlayerStream(videoId, spec) }
+            val attempt = providerResult { requestPlayerStream(videoId, spec, preferAac) }
             if (attempt.isSuccess) {
                 receivedResponse = true
                 attempt.getOrNull()?.let { return@withContext it }
@@ -150,7 +150,7 @@ class InnerTubeClient(
         null
     }
 
-    private suspend fun requestPlayerStream(videoId: String, spec: PlayerClientSpec): ResolvedStream? {
+    private suspend fun requestPlayerStream(videoId: String, spec: PlayerClientSpec, preferAac: Boolean): ResolvedStream? {
         val poToken = poTokenProvider?.invoke()
         val payload = buildJsonObject {
             putJsonObject("context") {
@@ -191,7 +191,8 @@ class InnerTubeClient(
                 mime.startsWith("audio/") && !url.isNullOrBlank()
             }
             .maxByOrNull { obj ->
-                obj["bitrate"]?.jsonPrimitive?.longOrNull ?: 0L
+                val bonus = if (preferAac && obj["mimeType"]?.jsonPrimitive?.contentOrNull?.startsWith("audio/mp4") == true) 1000000000L else 0L
+                bonus + (obj["bitrate"]?.jsonPrimitive?.longOrNull ?: 0L)
             } ?: return null
 
         val url = bestAudio["url"]?.jsonPrimitive?.contentOrNull ?: return null

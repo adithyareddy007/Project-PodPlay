@@ -31,12 +31,12 @@ internal class YouTubeAudioExtractor(client: OkHttpClient) {
         })
     }
 
-    suspend fun resolve(id: String): ResolvedStream? = runInterruptible(Dispatchers.IO) {
+    suspend fun resolve(id: String, preferAac: Boolean): ResolvedStream? = runInterruptible(Dispatchers.IO) {
         if (!Regex("[A-Za-z0-9_-]{11}").matches(id)) return@runInterruptible null
         val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$id")
         extractor.fetchPage()
         val stream = extractor.audioStreams.filter { it.isUrl }
-            .maxByOrNull { it.averageBitrate } ?: return@runInterruptible null
+            .maxByOrNull { it.averageBitrate.toLong() + if (preferAac && it.format?.mimeType == "audio/mp4") 1000000000L else 0L } ?: return@runInterruptible null
         ResolvedStream(stream.content, stream.format?.mimeType.orEmpty(),
             stream.averageBitrate * 1000L, extractor.length * 1000L)
     }
