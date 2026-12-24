@@ -10,6 +10,7 @@ This document tracks all known bugs, security items, and code debt from commit `
 - [x] Audius skips malformed entries and distinguishes an invalid response from an empty catalog. [Parser tests](../../app/src/test/java/com/podplay/app/data/AudiusCatalogTest.kt)
 - [x] Recently Played records actual playback in the service. [History tests](../../app/src/test/java/com/podplay/app/player/PlaybackHistoryTest.kt)
 - [x] Sign-out removes the stored account and clears WebView cookies. Verify sign-out on a supported device. [Account storage](../../app/src/main/java/com/podplay/app/data/auth/YtAuthManager.kt)
+- [x] Restore the missing Settings control for switching Search between YouTube Music and Audius. [Settings](../../app/src/main/java/com/podplay/app/ui/screens/SettingsScreen.kt) · [Search tests](../../app/src/test/java/com/podplay/app/ui/screens/BrowserSessionTest.kt)
 - [ ] Verify that the configured media data source User-Agent resolves the previously reported stream 403 errors. [Device checklist](../guides/device-verification.md)
 - `[ ]` **[BUG] Google Sign-in WebView Restriction**: Embedded WebViews in [`LoginWebViewScreen.kt`](../../app/src/main/java/com/podplay/app/ui/screens/LoginWebViewScreen.kt) trigger `disallowed_useragent`.
 - [x] The wheel and system controls share the Media3 queue and use its shuffle and repeat modes. [Playback design](../architecture/playback-engine.md)

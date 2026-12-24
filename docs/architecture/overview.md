@@ -49,12 +49,15 @@ graph LR
     Ring[RotaryWheelControl] --> Wheel[WheelController]
     Wheel -->|Home and transport| Host[WheelPlayer]
     Wheel -->|Rotate and Center| Page[Resumed destination]
-    Page -->|Home and Search| Session[BrowserSession StateFlow]
+    Page -->|Settings and Search| Session[BrowserSession]
+    Session -->|Search catalog| Prefs[SharedPreferences]
     Page -->|Seek| Player[PlaybackController]
     Page -->|Volume| Audio[AudioManager]
 ```
 
 Each 25 degrees advances one step. Home and Library share MenuList. Search replaces the queue with one song. Feed queues the selected shelf. Queue reads the Media3 timeline. A 450 ms center hold opens Queue or song actions. Output uses the active media route on API 33+, with a device-priority fallback on older phones. The LCD sheet routes wheel events to local volume, Cast discovery or pipeline inspection. Navigation Compose animates the LCD independently of the wheel.
+
+[Settings](../../app/src/main/java/com/podplay/app/ui/screens/SettingsScreen.kt) lets the user choose a search catalog by touch or with the wheel. [BrowserSession](../../app/src/main/java/com/podplay/app/ui/screens/BrowserSession.kt) uses the saved `browser/use_audius` preference, defaulting to YouTube Music. A change cancels the pending search and clears its results while keeping the query for manual submission. Search filters likes and history by catalog before merging remote matches. Feed stays on YouTube Music, and queued tracks keep their original providers.
 
 ## 5. Data & DI Architecture
 

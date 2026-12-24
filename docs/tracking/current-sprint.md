@@ -14,6 +14,8 @@
 ## Unreleased player redesign
 
 - [x] Build the portrait Home, Search and Now Playing screens with one shared wheel.
+- [x] Add a persistent Search catalog choice to Settings with touch and wheel controls. Keep local matches within the selected catalog.
+- [x] Verify the YouTube Music default, wheel selection of Audius, persistence after a cold restart, touch switching and query retention with old results cleared on an API 37 emulator. Debug assembly and all 14 unit tests passed. Lint reported 0 errors and 48 warnings.
 - [ ] Check haptics, artwork, media volume and five-second seeking on a physical phone.
 - [x] Add Library, Queue, Room history, cached YouTube Music shelves and output selection.
 - [ ] Verify USB and Bluetooth route changes, Cast transfer in both directions and receiver failure recovery with physical hardware.

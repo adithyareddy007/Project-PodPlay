@@ -17,7 +17,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.*
@@ -37,14 +36,13 @@ import com.podplay.app.ui.theme.PodPlayTheme
 @Composable
 internal fun SearchPage(app: AppContainer, session: BrowserSession, back: () -> Unit, playing: () -> Unit) {
     val state by session.search.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val field = remember { FocusRequester() }
     fun submit() {
         keyboard?.hide()
         focus.clearFocus()
-        session.submit(app, context.getSharedPreferences("browser", 0).getBoolean("use_audius", false))
+        session.submit(app)
     }
     fun play(index: Int) {
         val tracks = session.search.value.tracks
@@ -71,16 +69,16 @@ internal fun SearchPage(app: AppContainer, session: BrowserSession, back: () -> 
             else -> Unit
         }
     }
-    SearchScreen(state, field, session::edit, ::submit, ::play, back)
+    SearchScreen(state, session.catalog, field, session::edit, ::submit, ::play, back)
 }
 
 @Composable
 private fun SearchScreen(
-    state: Results, field: FocusRequester, edit: (String) -> Unit,
+    state: Results, catalog: SearchCatalog, field: FocusRequester, edit: (String) -> Unit,
     submit: () -> Unit, play: (Int) -> Unit, back: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        DisplayBar("SEARCH", back)
+        DisplayBar("SEARCH · ${catalog.label.uppercase()}", back)
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             BasicTextField(state.input, edit,
                 Modifier.fillMaxWidth().focusRequester(field).semantics { contentDescription = "Search songs, artists" },
@@ -167,7 +165,7 @@ private fun SearchPreview() {
         Track("2", "Angels", "The xx", "Coexist", durationMs = 171000))
     PodPlayTheme {
         DeviceShell(remember { WheelController() }) {
-            SearchScreen(Results("The xx", songs), remember { FocusRequester() }, {}, {}, {}, {})
+            SearchScreen(Results("The xx", songs), SearchCatalog.YOUTUBE_MUSIC, remember { FocusRequester() }, {}, {}, {}, {})
         }
     }
 }

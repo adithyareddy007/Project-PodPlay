@@ -35,9 +35,13 @@ This protocol provides step-by-step instructions for verifying PodPlay features 
 - **Action**: On Now Playing, rotate the wheel clockwise to seek forward.
 - **Expected Result**: Progress bar advances proportionally. Remaining/elapsed timestamps update.
 
-### Test 4: Catalog Source Switching (Audius Fallback)
-- **Action**: Open Settings, switch catalog source from YouTube Music to Audius, and search for a track.
-- **Expected Result**: Search results refresh with Audius tracks and play successfully without crashing.
+### Test 4. Search catalog switching
+
+1. Open Settings. On a fresh install, YouTube Music is checked. Turn the wheel to Audius. Only the highlight should move until you press the center.
+2. Press the center, return Home and open Search. Check the Audius header and submit a query. Check that local and remote matches belong to Audius.
+3. Reopen Settings and confirm Audius is still checked after relaunch. Select it again and verify that Search keeps its results.
+4. While a search is loading, use Home and tap YouTube Music in Settings. Reopen Search. The query should remain editable with no previous results or pending spinner. Submit it again and check YouTube Music results.
+5. Verify that changing the catalog leaves the queue and current playback alone. Feed should still show YouTube Music shelves.
 
 ### Test 5. Account and session cleanup
 
