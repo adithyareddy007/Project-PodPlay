@@ -5,7 +5,7 @@
 [![Android Target SDK](https://img.shields.io/badge/Target%20SDK-37-orange.svg)](https://developer.android.com/)
 [![Kotlin Version](https://img.shields.io/badge/Kotlin-2.5.0-purple.svg)](https://kotlinlang.org)
 
-PodPlay is a portrait Android music player with a click wheel, a matte-black display and backgrounds drawn from album artwork. Search uses YouTube Music by default and respects a previously saved Audius preference.
+PodPlay is a portrait Android music player with a click wheel, a matte-black display and backgrounds drawn from album artwork. Search uses YouTube Music by default.
 
 ## Download
 
@@ -13,7 +13,9 @@ PodPlay is a portrait Android music player with a click wheel, a matte-black dis
 
 Requires Android 8.0 or newer. Expand **Assets** on the release you want and download the `.apk` file. Open it on your phone to install or update PodPlay. The accompanying `.sha256` file contains its checksum.
 
-## Using PodPlay v0.1.1-alpha
+## Using PodPlay
+
+In the development build, open **Settings** to choose YouTube Music or Audius for Search. Tap a catalog or highlight it with the wheel and press the center. The checkmark shows the saved choice. Switching catalogs keeps the query text so you can submit it again.
 
 | Control | Action |
 | --- | --- |
@@ -35,7 +37,7 @@ Playback continues when you switch apps. Clearing PodPlay from Recents requests 
 
 ### Current limitations
 
-Settings, Playlists, Artists, Albums, Songs and non-song Feed items show “Coming soon”. Cast handoff and playback depend on the receiver and stream provider. Physical receiver testing is pending.
+Playlists, Artists, Albums, Songs and non-song Feed items show “Coming soon”. Settings is also a placeholder in v0.1.1-alpha. Cast handoff and playback depend on the receiver and stream provider. Physical receiver testing is pending.
 
 ## Built with
 

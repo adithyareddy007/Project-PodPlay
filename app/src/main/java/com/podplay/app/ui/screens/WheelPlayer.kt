@@ -67,6 +67,7 @@ fun WheelPlayer(app: AppContainer, session: BrowserSession) {
                 "SEARCH" -> nav.navigate("search")
                 "FEED" -> nav.navigate("feed")
                 "LIBRARY" -> nav.navigate("library")
+                "SETTINGS" -> nav.navigate("settings")
                 "QUEUE" -> nav.navigate("queue")
                 "RECENTLY PLAYED" -> nav.navigate("recent")
                 else -> Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show()
@@ -105,6 +106,9 @@ fun WheelPlayer(app: AppContainer, session: BrowserSession) {
                     MenuList(menu(listOf("PLAYLISTS", "ARTISTS", "ALBUMS", "SONGS", "QUEUE", "RECENTLY PLAYED")), wheel)
                 }
             }
+            }
+            lcd("settings") {
+                SettingsPage(wheel, session.catalog, session::chooseCatalog) { nav.navigateUp() }
             }
             lcd("feed") { FeedPage(app, wheel, { nav.navigateUp() }) { nav.navigate("player") } }
             lcd("recent") {

@@ -1,5 +1,9 @@
 # PodPlay changelog
 
+## Unreleased
+
+- Choose YouTube Music or Audius in Settings by tapping a row or pressing the wheel center. Search remembers the catalog and shows matching songs from that catalog in likes and history.
+
 ## v0.1.1-alpha
 
 ### Added
